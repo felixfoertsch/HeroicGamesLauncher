@@ -63,6 +63,7 @@ import { useDisplayUnits } from 'frontend/state/DisplayUnits'
 import useGlobalState from 'frontend/state/GlobalStateV2'
 import EditGameDialog from 'frontend/components/UI/EditGameDialog'
 import { openInstallGameModal } from 'frontend/state/InstallGameModal'
+import GameCopies from '../GameCopies'
 
 interface Card {
   buttonClick: () => void
@@ -70,6 +71,7 @@ interface Card {
   isRecent: boolean
   justPlayed: boolean
   gameInfo: GameInfo
+  copies?: readonly GameInfo[]
   forceCard?: boolean
   dataTour?: string
 }
@@ -85,6 +87,7 @@ const GameCard = ({
   isRecent = false,
   justPlayed = false,
   gameInfo: gameInfoFromProps,
+  copies = [],
   dataTour
 }: Card) => {
   const [visible, setVisible] = useState(false)
@@ -484,6 +487,8 @@ const GameCard = ({
     justPlayed: justPlayed
   })
 
+  const isStacked = copies.length > 1
+
   const imgClasses = classNames('gameImg', { installed: isInstalled })
   const logoClasses = classNames('gameLogo', { installed: isInstalled })
 
@@ -514,6 +519,11 @@ const GameCard = ({
       <ContextMenu items={items} className="gameCardMenu">
         <div
           className={wrapperClasses}
+          style={
+            isStacked
+              ? ({ '--game-copies': copies.length } as CSSProperties)
+              : undefined
+          }
           data-app-name={appName}
           data-tour={dataTour}
         >
@@ -528,6 +538,7 @@ const GameCard = ({
               {label}
             </Badge>
           )}
+          <GameCopies copies={copies} title={title} grid={grid} />
           <Link
             to={`/gamepage/${runner}/${appName}`}
             state={{ gameInfo }}
@@ -535,7 +546,7 @@ const GameCard = ({
               { '--installing-effect': installingGrayscale } as CSSProperties
             }
           >
-            <StoreBadge runner={runner} />
+            {!(grid && isStacked) && <StoreBadge runner={runner} />}
             {gameInfo.isFamilyShare && (
               <Tooltip
                 content={t('label.steam-family-share', 'Steam Family Sharing')}
