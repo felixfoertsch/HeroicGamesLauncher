@@ -368,7 +368,7 @@ async function applyCredentials(
     warnings.push(`Could not mirror Legendary credentials: ${String(err)}`)
   }
   try {
-    if (includeRunner('nile')) await NileUser.getUserData()
+    if (includeRunner('nile')) NileUser.getUserData()
   } catch (err) {
     warnings.push(`Could not mirror Nile credentials: ${String(err)}`)
   }
