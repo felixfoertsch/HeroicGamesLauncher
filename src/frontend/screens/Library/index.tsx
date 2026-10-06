@@ -746,7 +746,7 @@ export default React.memo(function Library(): JSX.Element {
       <div className="listing">
         <span id="top" />
         <div className="libraryStickyTop">
-          <LibraryHeader />
+          <LibraryHeader list={libraryToShow} />
 
           {showAlphabetFilter && <AlphabetFilter />}
         </div>
