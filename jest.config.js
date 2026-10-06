@@ -16,7 +16,11 @@ module.exports = {
     '<rootDir>/coverage'
   ],
   coverageReporters: ['text', 'html'],
-  projects: ['<rootDir>/src/backend', '<rootDir>/src/frontend'],
+  projects: [
+    '<rootDir>/src/backend',
+    '<rootDir>/src/frontend',
+    '<rootDir>/src/common'
+  ],
 
   rootDir: '.'
 }
