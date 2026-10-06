@@ -1,0 +1,174 @@
+.gameCopiesBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--text-default);
+  border-radius: 50%;
+  background: var(--background-darker);
+  color: var(--text-default);
+  font-family: var(--primary-font-family);
+  font-size: var(--text-sm);
+  font-weight: var(--bold);
+  line-height: 1;
+  cursor: pointer;
+  z-index: 6;
+}
+
+.gameCopiesBadge:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.gameCopiesBadge:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Count and store links share the top-right corner: the count at rest, one
+   store link per copy on hover or keyboard focus. */
+.gameCard > .gameCopiesStores {
+  position: absolute;
+  top: var(--game-copies-top);
+  right: 10px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.gameCard:has(> .gameCopiesStores) {
+  --game-copies-top: 10px;
+}
+
+.gameCard:has(> .gameCopiesStores):has(> .gameCardStatus) {
+  --game-copies-top: 46px;
+}
+
+.gameCopiesStores > .gameCopiesBadge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  cursor: default;
+  transition: opacity 180ms ease;
+}
+
+.gameCopiesStores > .gameCopiesStore {
+  display: block;
+  border-radius: var(--radius-sm);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.gameCopiesStores > .gameCopiesStore:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.gameCard > .gameCopiesStores > .gameCopiesStore .StoreBadge {
+  position: static;
+  display: flex;
+  opacity: 1;
+  transform: none;
+}
+
+.gameCardWrapper:hover .gameCopiesStores > .gameCopiesBadge,
+.gameCard:focus-within .gameCopiesStores > .gameCopiesBadge {
+  opacity: 0;
+}
+
+.gameCardWrapper:hover .gameCopiesStores > .gameCopiesStore,
+.gameCard:focus-within .gameCopiesStores > .gameCopiesStore {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+@media (hover: none) {
+  .gameCopiesStores > .gameCopiesBadge {
+    opacity: 0;
+  }
+
+  .gameCopiesStores > .gameCopiesStore {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gameCopiesStores > .gameCopiesStore {
+    transform: none;
+  }
+}
+
+/* Keep the other corner icons below the whole store column. */
+.gameCard:has(> .gameCopiesStores) .cloud-sync-icon,
+.gameCard:has(> .gameCopiesStores) .family-share-icon {
+  top: calc(var(--game-copies-top) + 4px + var(--game-copies) * 36px);
+}
+
+.gameCard:has(> .gameCopiesStores):has(.cloud-sync-icon) .family-share-icon {
+  top: calc(var(--game-copies-top) + 52px + var(--game-copies) * 36px);
+}
+
+/* Keep the chooser above the thumbnail link's full-row hit target. */
+.gameListItem > .gameCopiesBadge {
+  grid-area: thumb;
+  align-self: end;
+  justify-self: end;
+  transform: translate(25%, 25%);
+}
+
+.gameCopiesList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: 0;
+  margin: var(--space-md) 0;
+  list-style: none;
+}
+
+.gameCopiesList .gameCopiesLink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  border: 1px solid var(--text-secondary);
+  border-radius: var(--space-3xs);
+  color: var(--text-default);
+  text-decoration: none;
+}
+
+.gameCopiesLink:hover,
+.gameCopiesLink:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.gameCopiesLink .store-icon {
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  fill: currentColor;
+}
+
+.gameCopiesDetails {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gameCopiesStatus {
+  flex: 0 0 auto;
+  font-size: var(--text-sm);
+}
