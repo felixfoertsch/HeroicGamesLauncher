@@ -1,3 +1,23 @@
+This fork prepares custom Heroic builds from upstream [`main`](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/tree/main) plus accepted patches. `patch-queue` owns reconstruction and validated Linux edge publication; generated `main` follows upstream main without workflows. Accepted patches: [0001](https://github.com/felixfoertsch/HeroicGamesLauncher/blob/patch-queue/.github/downstream/patches/0001-version-label.patch) version label, [0002](https://github.com/felixfoertsch/HeroicGamesLauncher/blob/patch-queue/.github/downstream/patches/0002-stack-game-copies.patch) cross-store stacking, [0003](https://github.com/felixfoertsch/HeroicGamesLauncher/blob/patch-queue/.github/downstream/patches/0003-library-summary.patch) library totals, [0004](https://github.com/felixfoertsch/HeroicGamesLauncher/blob/patch-queue/.github/downstream/patches/0004-nile-session-recovery.patch) Nile session recovery, [0005](https://github.com/felixfoertsch/HeroicGamesLauncher/blob/patch-queue/.github/downstream/patches/0005-remove-promotional-links.patch) promotional link removal, and [0006](https://github.com/felixfoertsch/HeroicGamesLauncher/blob/patch-queue/.github/downstream/patches/0006-alucard-system-theme.patch) Alucard and system theme.
+
+# Downstream patches
+
+Edge applies the ordered [patch queue](https://github.com/felixfoertsch/HeroicGamesLauncher/tree/patch-queue/.github/downstream/patches):
+
+1. **[0001 — Version label](https://github.com/felixfoertsch/HeroicGamesLauncher/blob/patch-queue/.github/downstream/patches/0001-version-label.patch):** sidebar shows upstream version plus accepted patch count, for example `2.22.3 + #4`.
+
+2. **[0002 — Cross-store game stacking](https://github.com/felixfoertsch/HeroicGamesLauncher/blob/patch-queue/.github/downstream/patches/0002-stack-game-copies.patch):** matching store copies share one library card: a count at rest, one icon per store on hover. List rows use a copy chooser. Installations, settings and game pages stay independent. See `doc/game-stacking.md` in generated source for matching rules and smoke tests.
+
+3. **[0003 — Library summary](https://github.com/felixfoertsch/HeroicGamesLauncher/blob/patch-queue/.github/downstream/patches/0003-library-summary.patch):** click the game counter for per-store totals, unique games, multi-store games, extra copies and installed games. Counts follow current library filters.
+
+4. **[0004 — Amazon session recovery](https://github.com/felixfoertsch/HeroicGamesLauncher/blob/patch-queue/.github/downstream/patches/0004-nile-session-recovery.patch):** recover Nile profiles and login redirects, repair missing expiry metadata when refresh credentials exist, and persist local logout even when Nile fails. See `doc/nile-login.md` in generated source.
+
+5. **[0005 — Promotional link removal](https://github.com/felixfoertsch/HeroicGamesLauncher/blob/patch-queue/.github/downstream/patches/0005-remove-promotional-links.patch):** the Deals page needs the Enable shop integration setting and affiliate links need Enable affiliate links; both are off by default. The Stores page affiliate notice, the GOG store consent prompt and the Discord and Support us sidebar items are gone. The documentation link stays.
+
+6. **[0006 — Alucard and system theme](https://github.com/felixfoertsch/HeroicGamesLauncher/blob/patch-queue/.github/downstream/patches/0006-alucard-system-theme.patch):** adds the light Alucard theme and a System theme that follows the desktop with Alucard or Dracula.
+
+---
+
 # Heroic Games Launcher
 
 [![GitHub release](https://img.shields.io/github/v/release/Heroic-Games-Launcher/HeroicGamesLauncher?style=for-the-badge)](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/releases/latest)
