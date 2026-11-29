@@ -7,7 +7,7 @@ import { createTheme, ThemeProvider } from '@mui/material/styles'
 import type { Decorator, Preview } from '@storybook/react-vite'
 
 import ContextProvider from 'frontend/state/ContextProvider'
-import { defaultThemes } from 'frontend/helpers/themes'
+import { defaultThemes, resolveTheme } from 'frontend/helpers/themes'
 
 import i18n from './i18n'
 
@@ -54,7 +54,10 @@ function ThemedBody({
   children: ReactNode
 }) {
   useEffect(() => {
-    document.body.className = themeClass
+    document.body.className = resolveTheme(
+      themeClass,
+      window.matchMedia('(prefers-color-scheme: dark)').matches
+    )
   }, [themeClass])
 
   return <>{children}</>
