@@ -47,18 +47,18 @@ const SidebarTour: React.FC<SidebarTourProps> = ({ isCollapsed = false }) => {
         : '[data-tour="sidebar-general-label"]',
       intro: t(
         'tour.sidebar.general',
-        'General is where you access your Library, game Stores (including login), Deals, Downloads, Accessibility and Heroic Settings, with Quit at the bottom.'
+        'General is where you access your Library, game Stores (including login), Downloads, Accessibility and Heroic Settings, with Quit at the bottom.'
       ),
       title: t('tour.sidebar.generalTitle', 'General'),
       position
     },
     {
       element: isCollapsed
-        ? '[data-tour="sidebar-community"]'
+        ? '[data-tour="sidebar-docs"]'
         : '[data-tour="sidebar-community-label"]',
       intro: t(
         'tour.sidebar.communityIntro',
-        'Community opens the Heroic documentation, the Discord server and the Support us page.'
+        'Community opens the Heroic documentation.'
       ),
       title: t('tour.sidebar.communitySectionTitle', 'Community'),
       position
