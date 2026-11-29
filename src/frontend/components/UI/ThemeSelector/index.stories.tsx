@@ -1,9 +1,13 @@
 import { useContext } from 'react'
-import { expect } from 'storybook/test'
+import { expect, fn, screen, waitFor, within } from 'storybook/test'
 import type { Decorator, Meta, StoryObj } from '@storybook/react-vite'
 
 import ContextProvider from 'frontend/state/ContextProvider'
-import { defaultThemes } from 'frontend/helpers/themes'
+import {
+  defaultThemes,
+  isLightTheme,
+  toThemePreference
+} from 'frontend/helpers/themes'
 import { ThemeSelector } from '.'
 
 const meta = {
@@ -13,7 +17,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Theme picker from the accessibility settings. It lists the built-in themes plus any CSS file found in the custom themes folder.'
+          'Theme picker from the accessibility settings: a light theme, a dark theme and a switch to follow the system or keep one of them. Custom CSS files from the custom themes folder are offered in both lists.'
       }
     }
   }
@@ -29,7 +33,12 @@ const WithRemovedTheme: Decorator = (Story) => {
   const appContext = useContext(ContextProvider)
 
   return (
-    <ContextProvider.Provider value={{ ...appContext, theme: 'heroicTheme' }}>
+    <ContextProvider.Provider
+      value={{
+        ...appContext,
+        themePreference: { mode: 'dark', light: 'gone.css', dark: 'gone.css' }
+      }}
+    >
       <Story />
     </ContextProvider.Provider>
   )
@@ -38,7 +47,38 @@ const WithRemovedTheme: Decorator = (Story) => {
 export const RemovedThemeFallsBackToDefault: Story = {
   decorators: [WithRemovedTheme],
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('combobox')).toHaveTextContent('Heroic Theme')
+    const [light, dark] = canvas.getAllByRole('combobox')
+    await expect(light).toHaveTextContent('Alucard')
+    await expect(dark).toHaveTextContent('Heroic Theme')
+  }
+}
+
+const setThemePreference = fn()
+
+const WithSpy: Decorator = (Story) => {
+  const appContext = useContext(ContextProvider)
+
+  return (
+    <ContextProvider.Provider
+      value={{
+        ...appContext,
+        themePreference: toThemePreference({ theme: 'system' }),
+        setThemePreference
+      }}
+    >
+      <Story />
+    </ContextProvider.Provider>
+  )
+}
+
+export const SwitchesBetweenSystemLightAndDark: Story = {
+  decorators: [WithSpy],
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      canvas.getByRole('tab', { name: 'Follow system' })
+    ).toHaveAttribute('aria-selected', 'true')
+    await userEvent.click(canvas.getByRole('tab', { name: 'Light' }))
+    await expect(setThemePreference).toHaveBeenLastCalledWith({ mode: 'light' })
   }
 }
 
@@ -51,18 +91,32 @@ export const WithCustomThemes: Story = {
     }
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('combobox'))
-
-    await expect(document.body).toHaveTextContent('neon.css')
+    for (const index of [0, 1]) {
+      await userEvent.click(canvas.getAllByRole('combobox')[index])
+      await expect(
+        await screen.findByRole('option', { name: 'neon.css' })
+      ).toBeInTheDocument()
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+    }
   }
 }
 
 export const ListsEveryBuiltInTheme: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('combobox'))
-
-    for (const label of Object.values(defaultThemes)) {
-      await expect(document.body).toHaveTextContent(label)
+    for (const [index, light] of [true, false].entries()) {
+      await userEvent.click(canvas.getAllByRole('combobox')[index])
+      const listbox = await screen.findByRole('listbox')
+      const labels = within(listbox)
+        .getAllByRole('option')
+        .map((option) => option.textContent)
+      await expect(labels).toEqual(
+        Object.keys(defaultThemes)
+          .filter((theme) => isLightTheme(theme) === light)
+          .map((theme) => defaultThemes[theme])
+      )
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
     }
   }
 }
