@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useState } from 'react'
 import './index.scss'
 import { useTranslation } from 'react-i18next'
 
-import { Alert, Button, UpdateComponent } from '../../components/UI'
+import { UpdateComponent } from '../../components/UI'
 import StoreCard from './components/StoreCard'
 import SIDLogin from './components/SIDLogin'
 import ItchioLogin from './components/ItchioLogin'
@@ -10,7 +10,6 @@ import SteamLogin from './components/SteamLogin'
 import ContextProvider from '../../state/ContextProvider'
 import { useAwaited } from '../../hooks/useAwaited'
 import { hasHelp } from 'frontend/hooks/hasHelp'
-import useSetting from 'frontend/hooks/useSetting'
 
 export const epicLoginPath = '/loginweb/legendary'
 export const gogLoginPath = '/loginweb/gog'
@@ -19,44 +18,8 @@ export const zoomLoginPath = '/loginweb/zoom'
 export const itchioLoginPath = '/loginweb/itchio'
 
 export default React.memo(function NewLogin() {
-  const {
-    epic,
-    gog,
-    amazon,
-    zoom,
-    itchio,
-    steam,
-    disableGOGAffiliate,
-    setDisableGOGAffiliate,
-    showDialogModal
-  } = useContext(ContextProvider)
+  const { epic, gog, amazon, zoom, itchio, steam } = useContext(ContextProvider)
   const { t } = useTranslation()
-
-  const [, setEnableGOGAffiliate] = useSetting('enableGOGAffiliate', false)
-
-  const handleActivateGOGAffiliate = () => {
-    showDialogModal({
-      title: t(
-        'login.gog_affiliate.confirm.title',
-        'Enable GOG affiliate links?'
-      ),
-      message: t(
-        'login.gog_affiliate.confirm.message',
-        'Heroic will use affiliate links when you buy games from GOG, which helps fund development at no extra cost to you. You can turn this off anytime in the advanced settings.'
-      ),
-      buttons: [
-        {
-          text: t('box.yes', 'Yes'),
-          onClick: () => {
-            setEnableGOGAffiliate(true)
-            setDisableGOGAffiliate(false)
-          }
-        },
-        { text: t('box.no', 'No') }
-      ],
-      type: 'MESSAGE'
-    })
-  }
 
   hasHelp(
     'login',
@@ -158,27 +121,6 @@ export default React.memo(function NewLogin() {
       </header>
 
       {oldMac && <p className="disabledMessage">{oldMacMessage}</p>}
-
-      {disableGOGAffiliate && (
-        <Alert
-          variant="info"
-          className="storesPage__notice"
-          actions={
-            <Button
-              variant="link"
-              size="sm"
-              onClick={handleActivateGOGAffiliate}
-            >
-              {t('login.gog_affiliate.activate', 'Activate now')}
-            </Button>
-          }
-        >
-          {t(
-            'login.gog_support',
-            'Enable GOG affiliate links to help support Heroic.'
-          )}
-        </Alert>
-      )}
 
       <div className="storeCardGrid">
         <StoreCard

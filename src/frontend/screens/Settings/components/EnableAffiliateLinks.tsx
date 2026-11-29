@@ -4,14 +4,18 @@ import { ToggleSwitch } from 'frontend/components/UI'
 import useSetting from 'frontend/hooks/useSetting'
 import ContextProvider from 'frontend/state/ContextProvider'
 
-const DisableGOGAffiliate = () => {
+const EnableAffiliateLinks = () => {
   const { t } = useTranslation()
   const [enableGOGAffiliate, setEnableGOGAffiliate] = useSetting(
     'enableGOGAffiliate',
     false
   )
-  const { setDisableGOGAffiliate: setDisableGOGAffiliateContext } =
-    useContext(ContextProvider)
+  const {
+    enableShopIntegration,
+    setDisableGOGAffiliate: setDisableGOGAffiliateContext
+  } = useContext(ContextProvider)
+
+  if (!enableShopIntegration) return null
 
   const handleChange = () => {
     setEnableGOGAffiliate(!enableGOGAffiliate)
@@ -20,16 +24,16 @@ const DisableGOGAffiliate = () => {
 
   return (
     <ToggleSwitch
-      htmlId="disableGOGAffiliate"
-      value={!enableGOGAffiliate}
+      htmlId="enableAffiliateLinks"
+      value={enableGOGAffiliate}
       handleChange={handleChange}
-      title={t('setting.disableGOGAffiliate', 'Disable GOG affiliate link')}
+      title={t('setting.enableAffiliateLinks', 'Enable affiliate links')}
       description={t(
-        'setting.disableGOGAffiliateDescription',
-        'Buying GOG games through Heroic helps support the project.'
+        'setting.enableAffiliateLinksDescription',
+        'Store and deal links tell the shop that you came from Heroic. Purchases earn the project a commission at no extra cost.'
       )}
     />
   )
 }
 
-export default DisableGOGAffiliate
+export default EnableAffiliateLinks

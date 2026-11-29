@@ -121,7 +121,7 @@ interface StateProps {
   externalLinkDialogOptions: ExternalLinkDialogOptions
   sideloadedLibrary: GameInfo[]
   hideChangelogsOnStartup: boolean
-  disableDiscounts: boolean
+  enableShopIntegration: boolean
   disableGOGAffiliate: boolean
   lastChangelogShown: string | null
   showInstallModal: {
@@ -314,7 +314,7 @@ class GlobalState extends PureComponent<Props> {
     dialogModalOptions: { showDialog: false },
     externalLinkDialogOptions: { showDialog: false },
     hideChangelogsOnStartup: globalSettings?.hideChangelogsOnStartup || false,
-    disableDiscounts: globalSettings?.disableDiscounts || false,
+    enableShopIntegration: globalSettings?.enableShopIntegration === true,
     disableGOGAffiliate: globalSettings?.enableGOGAffiliate !== true,
     lastChangelogShown: JSON.parse(storage.getItem('last_changelog') || 'null'),
     helpItems: {},
@@ -411,8 +411,9 @@ class GlobalState extends PureComponent<Props> {
     this.setState({ hideChangelogsOnStartup: value })
   }
 
-  setDisableDiscounts = (value: boolean) => {
-    this.setState({ disableDiscounts: value })
+  setEnableShopIntegration = (value: boolean) => {
+    sessionStorage.removeItem('last-url-gog')
+    this.setState({ enableShopIntegration: value })
   }
 
   setDisableGOGAffiliate = (value: boolean) => {
@@ -1503,7 +1504,10 @@ class GlobalState extends PureComponent<Props> {
           handleExternalLinkDialog: this.handleExternalLinkDialog,
           hideChangelogsOnStartup: hideChangelogsOnStartup,
           setHideChangelogsOnStartup: this.setHideChangelogsOnStartup,
-          setDisableDiscounts: this.setDisableDiscounts,
+          setEnableShopIntegration: this.setEnableShopIntegration,
+          // affiliate links are part of the shop integration
+          disableGOGAffiliate:
+            this.state.disableGOGAffiliate || !this.state.enableShopIntegration,
           setDisableGOGAffiliate: this.setDisableGOGAffiliate,
           lastChangelogShown: lastChangelogShown,
           setLastChangelogShown: this.setLastChangelogShown,
