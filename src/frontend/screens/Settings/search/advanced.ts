@@ -11,13 +11,13 @@ export const advancedSearchEntries: SettingsSearchEntry[] = [
     id: 'downloadNoHttps',
     tab: 'advanced',
     sectionKey: 'settings.section.behaviour',
-    titleKey: 'setting.download-no-https'
+    titleKey: 'setting.downloadHttps'
   },
   {
     id: 'disableLogs',
     tab: 'advanced',
     sectionKey: 'settings.section.behaviour',
-    titleKey: 'setting.disable_logs'
+    titleKey: 'setting.enableLogs'
   },
   {
     id: 'enableShopIntegration',
@@ -42,7 +42,7 @@ export const advancedSearchEntries: SettingsSearchEntry[] = [
     id: 'hideWindowOnProtocolLaunch',
     tab: 'advanced',
     sectionKey: 'settings.section.behaviour',
-    titleKey: 'setting.hide-window-on-protocol-launch'
+    titleKey: 'setting.showWindowOnProtocolLaunch'
   },
   {
     id: 'enableHelp',

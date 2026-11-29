@@ -83,7 +83,7 @@ export const generalSearchEntries: SettingsSearchEntry[] = [
     id: 'disablePlaytimeSync',
     tab: 'general',
     sectionKey: 'settings.section.gameplay',
-    titleKey: 'setting.disablePlaytimeSync'
+    titleKey: 'setting.enablePlaytimeSync'
   },
   {
     id: 'shortcutsToDesktop',
@@ -116,7 +116,7 @@ export const generalSearchEntries: SettingsSearchEntry[] = [
     id: 'noTrayIcon',
     tab: 'general',
     sectionKey: 'settings.section.system',
-    titleKey: 'setting.no-tray-icon'
+    titleKey: 'setting.showTrayIcon'
   },
   {
     id: 'exitToTray',
@@ -146,7 +146,7 @@ export const generalSearchEntries: SettingsSearchEntry[] = [
     id: 'hideChangelogsOnStartup',
     tab: 'general',
     sectionKey: 'settings.section.system',
-    titleKey: 'setting.hideChangelogsOnStartup'
+    titleKey: 'setting.showChangelogsOnStartup'
   },
   {
     id: 'discordRPC',
