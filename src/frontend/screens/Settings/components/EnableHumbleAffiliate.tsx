@@ -4,14 +4,19 @@ import { ToggleSwitch } from 'frontend/components/UI'
 import useSetting from 'frontend/hooks/useSetting'
 import ContextProvider from 'frontend/state/ContextProvider'
 
-const DisableHumbleAffiliate = () => {
+const EnableHumbleAffiliate = () => {
   const { t } = useTranslation()
   const [enableHumbleAffiliate, setEnableHumbleAffiliate] = useSetting(
     'enableHumbleAffiliate',
     false
   )
-  const { setDisableHumbleAffiliate: setDisableHumbleAffiliateContext } =
-    useContext(ContextProvider)
+  const {
+    enableShopIntegration,
+    disableGOGAffiliate,
+    setDisableHumbleAffiliate: setDisableHumbleAffiliateContext
+  } = useContext(ContextProvider)
+
+  if (!enableShopIntegration || disableGOGAffiliate) return null
 
   const handleChange = () => {
     setEnableHumbleAffiliate(!enableHumbleAffiliate)
@@ -20,19 +25,19 @@ const DisableHumbleAffiliate = () => {
 
   return (
     <ToggleSwitch
-      htmlId="disableHumbleAffiliate"
-      value={!enableHumbleAffiliate}
+      htmlId="enableHumbleAffiliate"
+      value={enableHumbleAffiliate}
       handleChange={handleChange}
       title={t(
-        'setting.disableHumbleAffiliate',
-        'Disable Humble affiliate link'
+        'setting.enableHumbleAffiliate',
+        'Enable Humble affiliate links'
       )}
       description={t(
-        'setting.disableHumbleAffiliateDescription',
+        'setting.enableHumbleAffiliateDescription',
         'Buying Humble Bundle games through Heroic helps support the project.'
       )}
     />
   )
 }
 
-export default DisableHumbleAffiliate
+export default EnableHumbleAffiliate
