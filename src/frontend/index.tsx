@@ -15,6 +15,8 @@ import {
   DEFAULT_THEME,
   isBuiltinTheme,
   migrateTheme,
+  resolveTheme,
+  SYSTEM_THEME,
   toThemeClassName
 } from './helpers/themes'
 import Loading from './screens/Loading'
@@ -133,6 +135,24 @@ root.render(
   // </React.StrictMode>
 )
 
+const prefersDark = window.matchMedia('(prefers-color-scheme: dark)')
+
+const updateTitleBarOverlay = () => {
+  if (navigator.windowControlsOverlay?.visible) {
+    const titlebarOverlay = Object.fromEntries(
+      ['height', 'color', 'symbol-color']
+        .map((item) => [
+          item === 'symbol-color' ? 'symbolColor' : item,
+          getComputedStyle(document.body)
+            .getPropertyValue(`--titlebar-${item}`)
+            .trim()
+        ])
+        .filter(([, val]) => !!val)
+    )
+    window.api.setTitleBarOverlay(titlebarOverlay)
+  }
+}
+
 // helper function to set the theme class and load custom css if needed
 window.setTheme = async (themeClass: string) => {
   document.querySelector('style.customTheme')?.remove()
@@ -166,28 +186,26 @@ window.setTheme = async (themeClass: string) => {
   }
 
   document.body.className = isBuiltinTheme(theme)
-    ? theme
+    ? resolveTheme(theme, prefersDark.matches)
     : toThemeClassName(theme)
 
-  if (navigator.windowControlsOverlay?.visible) {
-    const titlebarOverlay = Object.fromEntries(
-      ['height', 'color', 'symbol-color']
-        .map((item) => [
-          item === 'symbol-color' ? 'symbolColor' : item,
-          getComputedStyle(document.body)
-            .getPropertyValue(`--titlebar-${item}`)
-            .trim()
-        ])
-        .filter(([, val]) => !!val)
-    )
-    window.api.setTitleBarOverlay(titlebarOverlay)
-  }
+  updateTitleBarOverlay()
 
   return theme
 }
 
 const themeClass = configStore.get('theme', DEFAULT_THEME)
 void window.setTheme(themeClass)
+
+// Swap only the theme class: other code keeps its own state classes on the body
+prefersDark.addEventListener('change', ({ matches }) => {
+  if (configStore.get('theme', DEFAULT_THEME) !== SYSTEM_THEME) return
+  document.body.classList.replace(
+    resolveTheme(SYSTEM_THEME, !matches),
+    resolveTheme(SYSTEM_THEME, matches)
+  )
+  updateTitleBarOverlay()
+})
 
 // helper function to generate images for steam
 // image is centered, sides are padded with blurred image
