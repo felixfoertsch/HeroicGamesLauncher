@@ -31,7 +31,7 @@ export const runnersSearchEntries: SettingsSearchEntry[] = [
     id: 'disableGOGPresence',
     tab: 'runners',
     sectionKey: 'settings.section.gog',
-    titleKey: 'setting.disable_gog_presence'
+    titleKey: 'setting.enableGOGPresence'
   },
   {
     id: 'setting-alt-nile',
