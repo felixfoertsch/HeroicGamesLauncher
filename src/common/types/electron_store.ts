@@ -37,7 +37,11 @@ export interface StoreStructure {
       favourites: FavouriteGame[]
       customCategories: Record<string, string[]>
     }
+    /** Only read: themeMode, lightTheme and darkTheme replaced it */
     theme: string
+    themeMode: string
+    lightTheme: string
+    darkTheme: string
     zoomPercent: number
     contentFontFamily: string
     actionsFontFamily: string

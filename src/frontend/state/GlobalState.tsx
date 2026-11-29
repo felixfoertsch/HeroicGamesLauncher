@@ -43,7 +43,8 @@ import {
   steamInstalledGamesStore,
   steamLibraryStore
 } from '../helpers/electronStores'
-import { DEFAULT_THEME, isBuiltinTheme, migrateTheme } from '../helpers/themes'
+import { loadThemePreference, saveThemePreference } from '../helpers/themeStore'
+import type { ThemePreference } from '../helpers/themes'
 import { NileRegisterData } from 'common/types/nile'
 import { ItchioOAuthCodeData, ItchioRegisterData } from 'common/types/itchio'
 import { SteamAccount, SteamLoginData } from 'common/types/steam'
@@ -106,7 +107,7 @@ interface StateProps {
   favouriteGames: FavouriteGame[]
   customCategories: Record<string, string[]>
   currentCustomCategories: string[]
-  theme: string
+  themePreference: ThemePreference
   isFullscreen: boolean
   isFrameless: boolean
   zoomPercent: number
@@ -286,7 +287,7 @@ class GlobalState extends PureComponent<Props> {
     ),
     favouriteGames: configStore.get('games.favourites', []),
     customCategories: configStore.get('games.customCategories', {}),
-    theme: migrateTheme(configStore.get('theme', DEFAULT_THEME)),
+    themePreference: loadThemePreference(),
     isFullscreen: false,
     isFrameless: false,
     zoomPercent: configStore.get('zoomPercent', 100),
@@ -344,15 +345,11 @@ class GlobalState extends PureComponent<Props> {
     document.querySelector('html')?.setAttribute('lang', newLanguage)
   }
 
-  setTheme = (newThemeName: string) => {
-    configStore.set('theme', newThemeName)
-    this.setState({ theme: newThemeName })
-    void window.setTheme(newThemeName).then((theme) => {
-      if (theme !== newThemeName) {
-        configStore.set('theme', theme)
-        this.setState({ theme })
-      }
-    })
+  setThemePreference = (changes: Partial<ThemePreference>) => {
+    const themePreference = { ...this.state.themePreference, ...changes }
+    saveThemePreference(themePreference)
+    this.setState({ themePreference })
+    void window.setTheme(themePreference)
   }
 
   zoomTimer: NodeJS.Timeout | undefined = undefined
@@ -1116,16 +1113,6 @@ class GlobalState extends PureComponent<Props> {
       platform
     } = this.state
 
-    // Re-apply the theme with the same fallback used on startup, so a stale
-    // theme value ends up as the default theme in the selector as well.
-    if (!isBuiltinTheme(this.state.theme)) {
-      const appliedTheme = await window.setTheme(this.state.theme)
-      if (appliedTheme !== this.state.theme) {
-        configStore.set('theme', appliedTheme)
-        this.setState({ theme: appliedTheme })
-      }
-    }
-
     if (steam.enabled) {
       void this.loadSteamUsers()
     }
@@ -1492,7 +1479,7 @@ class GlobalState extends PureComponent<Props> {
           },
           handleLibraryTopSection: this.handleLibraryTopSection,
           handleExperimentalFeatures: this.handleExperimentalFeatures,
-          setTheme: this.setTheme,
+          setThemePreference: this.setThemePreference,
           setZoomPercent: this.setZoomPercent,
           setAllTilesInColor: this.setAllTilesInColor,
           setTitlesAlwaysVisible: this.setTitlesAlwaysVisible,
