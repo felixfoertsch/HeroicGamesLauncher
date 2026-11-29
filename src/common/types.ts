@@ -159,7 +159,7 @@ export interface AppSettings extends GameSettings {
   disablePlaytimeSync: boolean
   disableSmoothScrolling: boolean
   disableLogs: boolean
-  disableDiscounts: boolean
+  enableShopIntegration: boolean
   enableGOGAffiliate: boolean
   enableHumbleAffiliate: boolean
   disableAnimations: boolean
