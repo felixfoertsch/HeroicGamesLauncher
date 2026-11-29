@@ -37,16 +37,16 @@ const UmuOptions = () => {
       />
       <ToggleSwitch
         htmlId="disableProtonFixes"
-        value={disableProtonFixes}
+        value={!disableProtonFixes}
         handleChange={() => setDisableProtonFixes(!disableProtonFixes)}
-        title={t('setting.disableProtonFixes', 'Disable UMU game fixes')}
+        title={t('setting.enableProtonFixes', 'Enable UMU game fixes')}
         description={t(
-          'setting.disableProtonFixes-description',
-          'Skip umu-protonfixes for this game'
+          'setting.enableProtonFixes-description',
+          'Apply umu-protonfixes to this game'
         )}
         info={t(
-          'help.disableProtonFixes',
-          'Use this when a Proton fix breaks the game. It only affects fixes applied by umu, not Proton itself.'
+          'help.enableProtonFixes',
+          'Turn this off when a Proton fix breaks the game. It only affects fixes applied by umu, not Proton itself.'
         )}
       />
     </>

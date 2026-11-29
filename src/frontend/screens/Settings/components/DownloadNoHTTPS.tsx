@@ -12,16 +12,13 @@ const DownloadNoHTTPS = () => {
   return (
     <ToggleSwitch
       htmlId="downloadNoHttps"
-      value={downloadNoHttps}
+      value={!downloadNoHttps}
       handleChange={() => setDownloadNoHttps(!downloadNoHttps)}
       description={t(
-        'setting.download-no-https-description',
-        'Skip HTTPS when fetching game files, useful with a local CDN cache'
+        'setting.downloadHttps-description',
+        'Turn off to fetch game files over HTTP, useful with a local CDN cache such as LanCache'
       )}
-      title={t(
-        'setting.download-no-https',
-        'Download games without HTTPS (useful for CDNs e.g. LanCache)'
-      )}
+      title={t('setting.downloadHttps', 'Download games over HTTPS')}
     />
   )
 }

@@ -1,7 +1,7 @@
 import { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MenuItem } from '@mui/material'
-import { Eye, EyeOff, Heart, Layers } from 'lucide-react'
+import { Eye, Heart, Layers } from 'lucide-react'
 import SearchBar from 'frontend/components/UI/SearchBar'
 import SelectField from 'frontend/components/UI/SelectField'
 import MultiSelectField from 'frontend/components/UI/MultiSelectField'
@@ -366,21 +366,21 @@ const DiscountFilters = ({
                   {t('discounts.filters.wishlistOnly', 'Wishlist only')}
                 </Chip>
                 <Chip
-                  active={hideOwned}
-                  icon={<Icon glyph={EyeOff} size="md" />}
+                  active={!hideOwned}
+                  icon={<Icon glyph={Eye} size="md" />}
                   onClick={() => onHideOwnedChange(!hideOwned)}
                 >
-                  {t('discounts.filters.hideOwned', 'Hide owned')}
+                  {t('discounts.filters.showOwned', 'Show owned')}
                 </Chip>
               </>
             )}
             {showGogOnlyFilters && (
               <Chip
-                active={hideDlcs}
+                active={!hideDlcs}
                 icon={<Icon glyph={Layers} size="md" />}
                 onClick={() => onHideDlcsChange(!hideDlcs)}
               >
-                {t('discounts.filters.hideDlcs', 'Hide DLCs')}
+                {t('discounts.filters.showDlcs', 'Show DLCs')}
               </Chip>
             )}
             <Chip
