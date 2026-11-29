@@ -200,33 +200,33 @@ const Accessibility = React.memo(function Accessibility() {
           >
             <ToggleSwitch
               htmlId="disableAnimations"
-              value={disableAnimations}
+              value={!disableAnimations}
               handleChange={() => setDisableAnimations(!disableAnimations)}
               title={t(
-                'accessibility.disable_animations',
-                'Disable UI animations'
+                'accessibility.enable_animations',
+                'Enable UI animations'
               )}
             />
             <ToggleSwitch
               htmlId="disableSmoothScrolling"
-              value={smoothScrollingDisabled}
+              value={!smoothScrollingDisabled}
               handleChange={() =>
                 setSmoothScrollingDisabled(!smoothScrollingDisabled)
               }
               title={t(
-                'accessibility.disable_smooth_scrolling',
-                'Disable smooth scrolling (requires restart)'
+                'accessibility.enable_smooth_scrolling',
+                'Enable smooth scrolling (requires restart)'
               )}
             />
             <ToggleSwitch
               htmlId="disableDialogBackdropClose"
-              value={disableDialogBackdropClose}
+              value={!disableDialogBackdropClose}
               handleChange={() =>
                 setDisableDialogBackdropClose(!disableDialogBackdropClose)
               }
               title={t(
-                'accessibility.disable_dialog_backdrop_close',
-                'Disable closing dialogs by clicking outside'
+                'accessibility.enable_dialog_backdrop_close',
+                'Close dialogs by clicking outside'
               )}
             />
           </SettingsCard>
