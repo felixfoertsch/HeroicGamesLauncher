@@ -9,26 +9,26 @@ export const SHOW_EXTERNAL_LINK_DIALOG_STORAGE_KEY = 'show_external_link_dialog'
 
 export default function ExternalLinkDialog() {
   const { t } = useTranslation()
-  const [showDialog, setShowDialog] = useState(false)
+  const [askAgain, setAskAgain] = useState(true)
   const { externalLinkDialogOptions, handleExternalLinkDialog } =
     useContext(ContextProvider)
 
   function onClose() {
-    setShowDialog(false)
+    setAskAgain(true)
     handleExternalLinkDialog({ showDialog: false, linkCallback: undefined })
   }
 
   function onContinue() {
-    onHideDialogChange()
+    storeAskAgain()
     if (externalLinkDialogOptions.linkCallback !== undefined)
       externalLinkDialogOptions.linkCallback()
     onClose()
   }
 
-  function onHideDialogChange() {
+  function storeAskAgain() {
     localStorage.setItem(
       SHOW_EXTERNAL_LINK_DIALOG_STORAGE_KEY,
-      showDialog ? 'false' : 'true'
+      askAgain ? 'true' : 'false'
     )
   }
 
@@ -40,9 +40,9 @@ export default function ExternalLinkDialog() {
         <br></br>
         <ToggleSwitch
           htmlId="externalLinkDialog"
-          handleChange={() => setShowDialog(!showDialog)}
-          value={showDialog}
-          title={t('externalLink.dontAskAgain', "Don't ask again")}
+          handleChange={() => setAskAgain(!askAgain)}
+          value={askAgain}
+          title={t('externalLink.askAgain', 'Ask again next time')}
         ></ToggleSwitch>
       </ModalContent>
       <ModalFooter>

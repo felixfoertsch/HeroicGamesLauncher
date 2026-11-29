@@ -9,13 +9,13 @@ const DisableLogs = () => {
   return (
     <ToggleSwitch
       info={t(
-        'help.disable_logs',
-        'Toggle this checkbox ON to disable most of the writes to log files (critical information is always logged). Make sure to turn OFF this setting before reporting any issue.'
+        'help.enableLogs',
+        'Turn this OFF to stop most of the writes to log files (critical information is always logged). Make sure to turn this setting ON before reporting any issue.'
       )}
       htmlId="disableLogs"
-      value={disableLogs}
+      value={!disableLogs}
       handleChange={() => setDisableLogs(!disableLogs)}
-      title={t('setting.disable_logs', 'Disable logs')}
+      title={t('setting.enableLogs', 'Enable logs')}
     />
   )
 }

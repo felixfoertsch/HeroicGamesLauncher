@@ -860,13 +860,13 @@ export default function WebView() {
             </p>
             <ToggleSwitch
               htmlId="dont-show-adtraction-warning-checkbox"
-              value={dontShowAdtractionWarning}
+              value={!dontShowAdtractionWarning}
               handleChange={(e) =>
-                setDontShowAdtractionWarning(e.target.checked)
+                setDontShowAdtractionWarning(!e.target.checked)
               }
               title={t(
-                'adtraction-locked.dont-show-again',
-                "Don't show this warning again"
+                'adtraction-locked.show-again',
+                'Show this warning again'
               )}
             />
           </ModalContent>
