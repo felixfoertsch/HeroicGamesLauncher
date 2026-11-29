@@ -21,12 +21,11 @@ import {
 } from 'frontend/helpers/gamepad'
 import './index.css'
 import LoginWarning from '../Login/components/LoginWarning'
+import { withGogAffiliate, withoutAffiliate } from '../Discounts/helpers'
 import { NileLoginUrl } from 'common/types/nile'
 import { getAmazonAuthorizationCode } from 'common/nileAuth'
 import { ITCHIO_OAUTH_REDIRECT_URI } from 'common/types/itchio'
 import { Modal, ModalContent, ModalHeader } from 'frontend/components/UI/Modal'
-
-const GOG_AFFILIATE_PROMPT_KEY = 'gog-affiliate-prompt-shown'
 
 const isCloudflareChallengeUrl = (url: string) => url.includes('__cf_chl_')
 
@@ -55,16 +54,8 @@ export default function WebView() {
   const { i18n } = useTranslation()
   const { pathname, search } = useLocation()
   const { t } = useTranslation()
-  const {
-    epic,
-    gog,
-    amazon,
-    zoom,
-    itchio,
-    connectivity,
-    disableGOGAffiliate,
-    setDisableGOGAffiliate
-  } = useContext(ContextProvider)
+  const { epic, gog, amazon, zoom, itchio, connectivity, disableGOGAffiliate } =
+    useContext(ContextProvider)
   const [loading, setLoading] = useState<{
     refresh: boolean
     message: string
@@ -163,7 +154,13 @@ export default function WebView() {
 
     if (pathname.match(/store-page/)) {
       const queryParam = new URLSearchParams(search).get('store-url')
-      if (queryParam) url = queryParam
+      if (queryParam) {
+        url = disableGOGAffiliate
+          ? withoutAffiliate(queryParam)
+          : /^https:\/\/www\.gog\.com\//.test(queryParam)
+            ? withGogAffiliate(queryParam)
+            : queryParam
+      }
     }
     return url
   }, [
@@ -658,30 +655,6 @@ export default function WebView() {
   const [dontShowAdtractionWarning, setDontShowAdtractionWarning] =
     useState<boolean>(false)
 
-  const [showGogAffiliatePrompt, setShowGogAffiliatePrompt] = useState(false)
-
-  useEffect(() => {
-    if (pathname !== '/store/gog') return
-    if (!disableGOGAffiliate) return
-    if (localStorage.getItem(GOG_AFFILIATE_PROMPT_KEY) === 'true') return
-    setShowGogAffiliatePrompt(true)
-  }, [pathname, disableGOGAffiliate])
-
-  const closeGogAffiliatePrompt = () => {
-    localStorage.setItem(GOG_AFFILIATE_PROMPT_KEY, 'true')
-    setShowGogAffiliatePrompt(false)
-  }
-
-  const setGogAffiliatePreference = (enabled: boolean) => {
-    localStorage.setItem(GOG_AFFILIATE_PROMPT_KEY, 'true')
-    setDisableGOGAffiliate(!enabled)
-    window.api.setSetting({
-      appName: 'default',
-      key: 'enableGOGAffiliate',
-      value: enabled
-    })
-  }
-
   useEffect(() => {
     if (
       startUrl.match(/epicgames\.com/) &&
@@ -859,7 +832,7 @@ export default function WebView() {
           />
         )
       )}
-      {showLoginWarningFor && !showGogAffiliatePrompt && (
+      {showLoginWarningFor && (
         <LoginWarning
           warnLoginForStore={showLoginWarningFor}
           onClose={onLoginWarningClosed}
@@ -895,34 +868,6 @@ export default function WebView() {
                 'adtraction-locked.dont-show-again',
                 "Don't show this warning again"
               )}
-            />
-          </ModalContent>
-        </Modal>
-      )}
-      {showGogAffiliatePrompt && (
-        <Modal
-          showCloseButton={true}
-          size="sm"
-          onClose={closeGogAffiliatePrompt}
-        >
-          <ModalHeader>
-            {t(
-              'affiliate.gogPrompt.title',
-              'Support Heroic with your GOG purchases'
-            )}
-          </ModalHeader>
-          <ModalContent>
-            <p>
-              {t(
-                'affiliate.gogPrompt.description',
-                "Heroic can use GOG affiliate links when you visit the GOG store. If you buy something after clicking through from Heroic, GOG shares a small commission with us — at no extra cost to you. We don't see or track which games you buy, or anything else about your purchases: GOG only knows that someone came from Heroic. This is off by default, and you can change it whenever you like in Heroic's advanced settings."
-              )}
-            </p>
-            <ToggleSwitch
-              htmlId="enable-gog-affiliate"
-              value={!disableGOGAffiliate}
-              handleChange={(e) => setGogAffiliatePreference(e.target.checked)}
-              title={t('affiliate.gogPrompt.toggle', 'Use GOG affiliate links')}
             />
           </ModalContent>
         </Modal>

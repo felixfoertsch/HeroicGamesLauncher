@@ -20,16 +20,17 @@ export const advancedSearchEntries: SettingsSearchEntry[] = [
     titleKey: 'setting.disable_logs'
   },
   {
-    id: 'disableDiscounts',
+    id: 'enableShopIntegration',
     tab: 'advanced',
     sectionKey: 'settings.section.behaviour',
-    titleKey: 'setting.disableDiscounts'
+    titleKey: 'setting.enableShopIntegration'
   },
   {
-    id: 'disableGOGAffiliate',
+    // only rendered with the shop integration enabled
+    id: 'enableAffiliateLinks',
     tab: 'advanced',
     sectionKey: 'settings.section.behaviour',
-    titleKey: 'setting.disableGOGAffiliate'
+    titleKey: 'setting.enableAffiliateLinks'
   },
   {
     id: 'disableAnticheatCheck',
