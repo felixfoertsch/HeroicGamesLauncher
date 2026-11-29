@@ -7,10 +7,10 @@ import {
   ClearCache,
   CustomCSS,
   DisableLogs,
-  DisableDiscounts,
-  DisableGOGAffiliate,
-  DisableHumbleAffiliate,
   DownloadNoHTTPS,
+  EnableAffiliateLinks,
+  EnableHumbleAffiliate,
+  EnableShopIntegration,
   ExperimentalFeatures,
   HideWindowOnProtocolLaunch,
   ResetHeroic,
@@ -177,9 +177,9 @@ export default function AdvancedSetting({
       >
         <DownloadNoHTTPS />
         <DisableLogs />
-        <DisableDiscounts />
-        <DisableGOGAffiliate />
-        <DisableHumbleAffiliate />
+        <EnableShopIntegration />
+        <EnableAffiliateLinks />
+        <EnableHumbleAffiliate />
         <AllowInstallationBrokenAnticheat />
         <HideWindowOnProtocolLaunch />
       </SettingsCard>
