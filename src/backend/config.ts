@@ -398,7 +398,7 @@ class GlobalConfigV0 extends GlobalConfig {
       defaultWinePrefix: defaultWinePrefixDir,
       defaultWinePrefixDir: defaultWinePrefixDir,
       hideChangelogsOnStartup: false,
-      disableDiscounts: false,
+      enableShopIntegration: false,
       enableGOGAffiliate: false,
       language: 'en',
       maxWorkers: 0,

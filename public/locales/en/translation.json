@@ -23,13 +23,6 @@
         "dont-show-again": "Don't show this warning again",
         "title": "Adtraction is blocked"
     },
-    "affiliate": {
-        "gogPrompt": {
-            "description": "Heroic can use GOG affiliate links when you visit the GOG store. If you buy something after clicking through from Heroic, GOG shares a small commission with us — at no extra cost to you. We don't see or track which games you buy, or anything else about your purchases: GOG only knows that someone came from Heroic. This is off by default, and you can change it whenever you like in Heroic's advanced settings.",
-            "title": "Support Heroic with your GOG purchases",
-            "toggle": "Use GOG affiliate links"
-        }
-    },
     "amazon-login": {
         "cancel": "Back to accounts",
         "prepare-error": "Could not prepare Amazon login. Check your connection and Nile executable, then retry.",
@@ -977,14 +970,6 @@
         "description_itchio": "Discover and play indie games from itch.io.",
         "description_steam": "Buy and play games from Steam.",
         "description_zoom": "Buy and play DRM free games from Zoom Platform.",
-        "gog_affiliate": {
-            "activate": "Activate now",
-            "confirm": {
-                "message": "Heroic will use affiliate links when you buy games from GOG, which helps fund development at no extra cost to you. You can turn this off anytime in the advanced settings.",
-                "title": "Enable GOG affiliate links?"
-            }
-        },
-        "gog_support": "Enable GOG affiliate links to help support Heroic.",
         "logout_confirm": {
             "message": "Are you sure you want to log out of {{store}}?",
             "title": "Log out?"
@@ -1251,9 +1236,6 @@
         "disableController": {
             "description": "Stop Heroic from responding to gamepad input"
         },
-        "disableDiscounts": "Disable deals page",
-        "disableGOGAffiliate": "Disable GOG affiliate link",
-        "disableGOGAffiliateDescription": "Buying GOG games through Heroic helps support the project.",
         "disableGuideButton": {
             "description": "Stop the Guide/PS button from opening console mode. You can still enter it from the library."
         },
@@ -1275,8 +1257,12 @@
         "dxfpslimit-description": "Cap the frame rate of DirectX games to reduce heat and power draw",
         "egs-sync": "Sync with installed Epic Games",
         "enable-controller-in-console-mode": "Always enable controller in Console Mode",
+        "enableAffiliateLinks": "Enable affiliate links",
+        "enableAffiliateLinksDescription": "Store and deal links tell the shop that you came from Heroic. Purchases earn the project a commission at no extra cost.",
         "enableFSRHack": "Wine FSR 1 (fshack, X11 only)",
         "enableFSRHack-description": "Legacy fullscreen upscaling for DirectX games (X11 only)",
+        "enableShopIntegration": "Enable shop integration",
+        "enableShopIntegrationDescription": "Show the Deals page in the sidebar.",
         "eosOverlay": {
             "cancelInstall": "Cancel",
             "checkForUpdates": "Check for updates",
@@ -1877,7 +1863,7 @@
         },
         "next": "Next",
         "sidebar": {
-            "communityIntro": "Community opens the Heroic documentation, the Discord server and the Support us page.",
+            "communityIntro": "Community opens the Heroic documentation.",
             "communitySectionTitle": "Community",
             "general": "General is where you access your Library, game Stores (including login), Deals, Downloads, Accessibility and Heroic Settings, with Quit at the bottom.",
             "generalTitle": "General",
@@ -1906,7 +1892,6 @@
     "Update available!": "Update available!",
     "userselector": {
         "cancel": "Cancel",
-        "discord": "Discord",
         "logging_out": "Logging out",
         "logout": "Log out",
         "logout_confirmation": "Are you sure you want to log out?",
