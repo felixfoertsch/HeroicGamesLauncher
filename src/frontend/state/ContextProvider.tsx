@@ -1,4 +1,5 @@
 import React from 'react'
+import { toThemePreference } from 'frontend/helpers/themes'
 
 import { ContextType } from 'frontend/types'
 
@@ -88,8 +89,8 @@ const initialContext: ContextType = {
     removeCategory: () => null,
     renameCategory: () => null
   },
-  theme: 'midnightMirage',
-  setTheme: () => null,
+  themePreference: toThemePreference({}),
+  setThemePreference: () => null,
   zoomPercent: 100,
   setZoomPercent: () => null,
   allTilesInColor: false,
