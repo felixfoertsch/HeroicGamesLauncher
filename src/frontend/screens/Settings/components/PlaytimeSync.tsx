@@ -19,20 +19,17 @@ const PlaytimeSync = () => {
   return (
     <ToggleSwitch
       info={t(
-        'help.disablePlaytimeSync',
-        "Disables playtime synchronization with given store's servers (currently only GOG is supported)"
+        'help.enablePlaytimeSync',
+        "Synchronizes playtime with given store's servers (currently only GOG is supported)"
       )}
       description={t(
         'setting.playtimeSync.description',
         'Keep your recorded playtime in sync with the store'
       )}
       htmlId="disablePlaytimeSync"
-      value={disablePlaytimeSync}
+      value={!disablePlaytimeSync}
       handleChange={() => setDisablePlaytimeSync(!disablePlaytimeSync)}
-      title={t(
-        'setting.disablePlaytimeSync',
-        'Disable playtime synchronization'
-      )}
+      title={t('setting.enablePlaytimeSync', 'Enable playtime synchronization')}
     />
   )
 }

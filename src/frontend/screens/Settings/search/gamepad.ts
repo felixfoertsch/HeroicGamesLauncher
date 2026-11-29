@@ -5,7 +5,7 @@ export const gamepadSearchEntries: SettingsSearchEntry[] = [
     id: 'disableController',
     tab: 'gamepad',
     sectionKey: 'settings.section.controller',
-    titleKey: 'setting.disable_controller'
+    titleKey: 'setting.enableController'
   },
   {
     id: 'gamepadDeadzone',
@@ -17,7 +17,7 @@ export const gamepadSearchEntries: SettingsSearchEntry[] = [
     id: 'disableGuideButton',
     tab: 'gamepad',
     sectionKey: 'settings.section.controller',
-    titleKey: 'setting.disable_guide_button'
+    titleKey: 'setting.enableGuideButton'
   },
   {
     id: 'gamePadDelayRepeat',

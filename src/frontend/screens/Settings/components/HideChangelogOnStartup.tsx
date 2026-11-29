@@ -18,16 +18,13 @@ const HideChangelogOnStartup = () => {
   return (
     <ToggleSwitch
       description={t(
-        'setting.hideChangelogsOnStartup-description',
-        'Skip the release notes shown after Heroic updates'
+        'setting.showChangelogsOnStartup-description',
+        'Show the release notes after Heroic updates'
       )}
       htmlId="hideChangelogsOnStartup"
-      value={hideChangelogsOnStartupSetting}
+      value={!hideChangelogsOnStartupSetting}
       handleChange={handleChange}
-      title={t(
-        'setting.hideChangelogsOnStartup',
-        "Don't show changelogs on startup"
-      )}
+      title={t('setting.showChangelogsOnStartup', 'Show changelogs on startup')}
     />
   )
 }
