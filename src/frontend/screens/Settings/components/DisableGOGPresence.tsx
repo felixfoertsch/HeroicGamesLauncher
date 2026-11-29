@@ -12,13 +12,13 @@ const DisableGOGPresence = () => {
   return (
     <ToggleSwitch
       htmlId="disableGOGPresence"
-      value={disableGOGPresence}
+      value={!disableGOGPresence}
       handleChange={() => setDisableGOGPresence(!disableGOGPresence)}
       description={t(
-        'setting.disable-gog-presence.description',
-        'Stop sharing which GOG game you are playing with your friends'
+        'setting.enableGOGPresence-description',
+        'Share which GOG game you are playing with your friends'
       )}
-      title={t('setting.disable_gog_presence', 'Disable GOG presence updates')}
+      title={t('setting.enableGOGPresence', 'Enable GOG presence updates')}
     />
   )
 }

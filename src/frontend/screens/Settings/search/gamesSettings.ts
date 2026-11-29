@@ -118,7 +118,7 @@ export const gamesSettingsSearchEntries: SettingsSearchEntry[] = [
     tab: 'games_settings',
     panel: 'wine',
     sectionKey: 'settings.section.winePerformance',
-    titleKey: 'setting.disableNTSync',
+    titleKey: 'setting.enableNTSync',
     platforms: ['linux']
   },
   {
@@ -261,7 +261,7 @@ export const gamesSettingsSearchEntries: SettingsSearchEntry[] = [
     tab: 'games_settings',
     panel: 'advanced',
     sectionKey: 'settings.section.umu',
-    titleKey: 'setting.disableProtonFixes',
+    titleKey: 'setting.enableProtonFixes',
     platforms: ['linux']
   },
   {
