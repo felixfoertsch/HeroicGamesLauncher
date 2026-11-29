@@ -18,15 +18,15 @@ const DisableController = () => {
   return (
     <ToggleSwitch
       description={t(
-        'setting.disableController.description',
-        'Stop Heroic from responding to gamepad input'
+        'setting.enableController-description',
+        'Let Heroic respond to gamepad input'
       )}
       htmlId="disableController"
-      value={disableController}
+      value={!disableController}
       handleChange={() => setDisableController(!disableController)}
       title={t(
-        'setting.disable_controller',
-        'Disable Heroic navigation using controller'
+        'setting.enableController',
+        'Enable Heroic navigation using controller'
       )}
     />
   )
