@@ -230,7 +230,7 @@ export const getLocaleSettings = (
 // the path of the original www.gog.com URL preserved, plus the ?as=<id>
 // affiliate parameter. Links pointing at www.gog.com directly are not
 // tracked by GOG even if ?as= is present.
-const withGogAffiliate = (storeLink: string): string => {
+export const withGogAffiliate = (storeLink: string): string => {
   try {
     const url = new URL(storeLink)
     url.hostname = 'af.gog.com'
@@ -251,6 +251,25 @@ const withHumbleAffiliate = (storeLink: string): string => {
   return `${HUMBLE_AFFILIATE_LINK}?u=${encodeURIComponent(destination)}`
 }
 
+// Feeds and cached game pages can hold links that already carry an affiliate
+// tag: af.gog.com URLs and impact links wrapping the store URL in `u`.
+export const withoutAffiliate = (storeLink: string): string => {
+  try {
+    const url = new URL(storeLink)
+    if (url.hostname === 'af.gog.com') {
+      url.hostname = 'www.gog.com'
+      url.searchParams.delete('as')
+      return url.toString()
+    }
+    if (url.hostname.endsWith('.sjv.io')) {
+      return url.searchParams.get('u') ?? storeLink
+    }
+    return storeLink
+  } catch {
+    return storeLink
+  }
+}
+
 // 'deeplink' feeds arrive already tagged with our affiliate code; rewriting
 // those links would break attribution. 'rewrite' feeds carry a store URL (or
 // an impact link we unwrap) that we tag with our own affiliate link.
@@ -268,8 +287,8 @@ export const getAffiliateLink = (
   product: CatalogProduct,
   disableGOGAffiliate = true
 ): string => {
+  if (disableGOGAffiliate) return withoutAffiliate(product.storeLink)
   const store = product.store ?? 'gog'
-  if (store === 'gog' && disableGOGAffiliate) return product.storeLink
   const strategy = AFFILIATE_STRATEGIES[store]
   return strategy.kind === 'rewrite'
     ? strategy.rewrite(product.storeLink)
