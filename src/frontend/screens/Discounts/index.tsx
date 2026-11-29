@@ -96,7 +96,7 @@ export default function Discounts() {
       return code
     }
   }
-  const { gog } = useContext(ContextProvider)
+  const { gog, disableGOGAffiliate } = useContext(ContextProvider)
   const isGogLoggedIn: boolean = !!gog?.username
 
   const handleRegionChange = (countryCode: string | null) => {
@@ -762,12 +762,14 @@ export default function Discounts() {
 
   return (
     <div className="discountsScreen">
-      <DismissibleBanner storageKey="deals-affiliate-banner-dismissed">
-        {t(
-          'discounts.affiliateBanner',
-          'The links on this page are affiliate links. Buying games through them helps fund Heroic development.'
-        )}
-      </DismissibleBanner>
+      {!disableGOGAffiliate && (
+        <DismissibleBanner storageKey="deals-affiliate-banner-dismissed">
+          {t(
+            'discounts.affiliateBanner',
+            'The links on this page are affiliate links. Buying games through them helps fund Heroic development.'
+          )}
+        </DismissibleBanner>
+      )}
       <div className="discountsScreen__topbar">
         <h2 className="discountsScreen__header">
           {t('discounts.titleMulti', 'Deals')}
