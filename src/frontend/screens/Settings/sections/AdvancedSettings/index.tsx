@@ -7,9 +7,9 @@ import {
   ClearCache,
   CustomCSS,
   DisableLogs,
-  DisableDiscounts,
-  DisableGOGAffiliate,
   DownloadNoHTTPS,
+  EnableAffiliateLinks,
+  EnableShopIntegration,
   ExperimentalFeatures,
   HideWindowOnProtocolLaunch,
   ResetHeroic,
@@ -176,8 +176,8 @@ export default function AdvancedSetting({
       >
         <DownloadNoHTTPS />
         <DisableLogs />
-        <DisableDiscounts />
-        <DisableGOGAffiliate />
+        <EnableShopIntegration />
+        <EnableAffiliateLinks />
         <AllowInstallationBrokenAnticheat />
         <HideWindowOnProtocolLaunch />
       </SettingsCard>
