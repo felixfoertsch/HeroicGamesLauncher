@@ -346,6 +346,57 @@ body.dracula {
   }
 }
 
+body.alucard {
+  --accent: #644ac9;
+  --accent-overlay: #503ba1;
+  --navbar-accent: #644ac9;
+  --on-nav-accent: #644ac9;
+  --background: #fffbeb;
+  --body-background: #fffbeb;
+  --background-darker: var(--body-background);
+  --background-lighter: #ece9df;
+  --current-background: var(--body-background);
+  --navbar-background: #ece9df;
+  --navbar-active: var(--accent);
+  --navbar-active-background: #cfcfde;
+  --gradient-body-background: var(--body-background);
+  --input-background: #ece9df;
+  --modal-background: var(--body-background);
+  --modal-border: #ceccc0;
+  --divider: #ceccc0;
+  --success: #146f0a;
+  --success-hover: #126609;
+  --status-success: #146f0a;
+  --status-success-hover: #126609;
+  --primary: #a3144d;
+  --primary-hover: #931245;
+  --danger: #af3224;
+  --danger-hover: #b73426;
+  --status-danger: #af3224;
+  --status-danger-hover: #b73426;
+  --status-warning: #725f12;
+  --status-warning-hover: #776313;
+  --text-title: var(--on-panel);
+  --text-default: var(--on-panel);
+  --text-hover: var(--on-panel);
+  --icons-background: #ece9df;
+  --osk-background: var(--body-background);
+  --osk-button-background: var(--input-background);
+  --osk-button-border: var(--navbar-background);
+  --action-icon: #6c664b;
+  --action-icon-hover: var(--accent);
+  --action-icon-active: var(--accent);
+  --primary-button: #644ac9;
+  --install-button: #036690;
+  --secondary-button: #036690;
+  --success-button: #146f0a;
+  --tour-popup-background: var(--input-background);
+
+  .heroicVersion {
+    color: var(--text-default);
+  }
+}
+
 body.nord-light {
   --card-overlay-bg: rgba(46, 52, 64, 0.75);
   --background-light: #eceff4;
@@ -959,6 +1010,10 @@ body.high-contrast {
 
 body.dracula {
   --gradient-brand: linear-gradient(100deg, var(--role-brand) 0%, #ff79c6 100%);
+}
+
+body.alucard {
+  --gradient-brand: linear-gradient(100deg, var(--role-brand) 0%, #a3144d 100%);
 }
 
 body.nord-light {

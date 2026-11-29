@@ -11,11 +11,12 @@ import GlobalState from './state/GlobalState'
 import { initShortcuts } from './helpers/shortcuts'
 import { configStore } from './helpers/electronStores'
 import { initOnlineMonitor } from './helpers/onlineMonitor'
+import { loadThemePreference } from './helpers/themeStore'
 import {
-  DEFAULT_THEME,
   isBuiltinTheme,
-  migrateTheme,
-  toThemeClassName
+  resolveTheme,
+  toThemeClassName,
+  type ThemePreference
 } from './helpers/themes'
 import Loading from './screens/Loading'
 
@@ -133,11 +134,18 @@ root.render(
   // </React.StrictMode>
 )
 
-// helper function to set the theme class and load custom css if needed
-window.setTheme = async (themeClass: string) => {
-  document.querySelector('style.customTheme')?.remove()
+const prefersDark = window.matchMedia('(prefers-color-scheme: dark)')
+let themePreference = loadThemePreference()
+let themeClasses: string[] = []
+let themeRequest = 0
 
-  let theme = migrateTheme(themeClass)
+// helper function to set the theme class and load custom css if needed
+window.setTheme = async (preference: ThemePreference) => {
+  themePreference = preference
+  const request = ++themeRequest
+
+  const resolved = resolveTheme(preference, prefersDark.matches)
+  let { theme } = resolved
   let cssContent = ''
 
   if (!isBuiltinTheme(theme)) {
@@ -147,16 +155,17 @@ window.setTheme = async (themeClass: string) => {
       cssContent = ''
     }
 
+    // A newer change won while the custom css was loading
+    if (request !== themeRequest) return
+
     // Unknown themes are treated as custom ones, so a theme removed from
     // Heroic would leave the body without any theme variables.
     if (!cssContent) {
-      theme = DEFAULT_THEME
+      theme = resolved.fallback
     }
   }
 
-  if (theme !== themeClass) {
-    configStore.set('theme', theme)
-  }
+  document.querySelector('style.customTheme')?.remove()
 
   if (!isBuiltinTheme(theme)) {
     const style = document.createElement('style')
@@ -165,9 +174,12 @@ window.setTheme = async (themeClass: string) => {
     document.body.insertAdjacentElement('afterbegin', style)
   }
 
-  document.body.className = isBuiltinTheme(theme)
-    ? theme
-    : toThemeClassName(theme)
+  // Swap only the theme: other code keeps its own state classes on the body
+  document.body.classList.remove(...themeClasses)
+  themeClasses = (isBuiltinTheme(theme) ? theme : toThemeClassName(theme))
+    .split(/\s+/)
+    .filter(Boolean)
+  document.body.classList.add(...themeClasses)
 
   if (navigator.windowControlsOverlay?.visible) {
     const titlebarOverlay = Object.fromEntries(
@@ -182,12 +194,13 @@ window.setTheme = async (themeClass: string) => {
     )
     window.api.setTitleBarOverlay(titlebarOverlay)
   }
-
-  return theme
 }
 
-const themeClass = configStore.get('theme', DEFAULT_THEME)
-void window.setTheme(themeClass)
+void window.setTheme(themePreference)
+
+prefersDark.addEventListener('change', () => {
+  if (themePreference.mode === 'system') void window.setTheme(themePreference)
+})
 
 // helper function to generate images for steam
 // image is centered, sides are padded with blurred image

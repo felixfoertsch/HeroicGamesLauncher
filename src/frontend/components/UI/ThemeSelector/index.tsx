@@ -1,20 +1,42 @@
 import { useContext, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import ContextProvider from 'frontend/state/ContextProvider'
-import { SelectField, PathSelectionBox } from '..'
+import { SelectField, SettingRow, PathSelectionBox } from '..'
+import SegmentedControl from '../SegmentedControl'
 import { AppSettings } from 'common/types'
 import { writeConfig } from 'frontend/helpers'
-import { DEFAULT_THEME, defaultThemes } from 'frontend/helpers/themes'
+import {
+  DEFAULT_LIGHT_THEME,
+  DEFAULT_THEME,
+  defaultThemes,
+  isBuiltinTheme,
+  isLightTheme,
+  type ThemeMode
+} from 'frontend/helpers/themes'
 import { hasHelp } from 'frontend/hooks/hasHelp'
 import { MenuItem } from '@mui/material'
+import { Monitor, Moon, Sun } from 'lucide-react'
 
 export const ThemeSelector = () => {
-  const { theme, setTheme } = useContext(ContextProvider)
+  const { themePreference, setThemePreference } = useContext(ContextProvider)
   const { t } = useTranslation()
   const [appConfig, setAppConfig] = useState<AppSettings | null>(null)
   const [themesPath, setThemesPath] = useState('')
   const [themes, setThemes] = useState<string[]>(Object.keys(defaultThemes))
-  const selectedTheme = themes.includes(theme) ? theme : DEFAULT_THEME
+  const { mode, light, dark } = themePreference
+
+  // custom themes can be light or dark, so both lists offer them
+  const lightThemes = themes.filter(
+    (theme) => !isBuiltinTheme(theme) || isLightTheme(theme)
+  )
+  const darkThemes = themes.filter((theme) => !isLightTheme(theme))
+
+  const themeOptions = (names: string[]) =>
+    names.map((name) => (
+      <MenuItem key={name} value={name}>
+        {defaultThemes[name] || name}
+      </MenuItem>
+    ))
 
   hasHelp(
     'customThemesPath',
@@ -54,17 +76,47 @@ export const ThemeSelector = () => {
 
   return (
     <>
+      <SettingRow label={t('setting.theme_mode.label', 'Color scheme')}>
+        <SegmentedControl<ThemeMode>
+          aria-label={t('setting.theme_mode.label', 'Color scheme')}
+          value={mode}
+          onChange={(newMode) => setThemePreference({ mode: newMode })}
+          items={[
+            {
+              value: 'system',
+              label: t('setting.theme_mode.system', 'Follow system'),
+              glyph: Monitor
+            },
+            {
+              value: 'light',
+              label: t('setting.theme_mode.light', 'Light'),
+              glyph: Sun
+            },
+            {
+              value: 'dark',
+              label: t('setting.theme_mode.dark', 'Dark'),
+              glyph: Moon
+            }
+          ]}
+        />
+      </SettingRow>
+
       <SelectField
-        htmlId="theme_selector"
-        label={t('setting.select_theme', 'Select theme')}
-        onChange={(event) => setTheme(event.target.value)}
-        value={selectedTheme}
+        htmlId="light_theme_selector"
+        label={t('setting.light_theme', 'Light theme')}
+        onChange={(event) => setThemePreference({ light: event.target.value })}
+        value={lightThemes.includes(light) ? light : DEFAULT_LIGHT_THEME}
       >
-        {themes.map((key) => (
-          <MenuItem key={key} value={key}>
-            {defaultThemes[key] || key}
-          </MenuItem>
-        ))}
+        {themeOptions(lightThemes)}
+      </SelectField>
+
+      <SelectField
+        htmlId="dark_theme_selector"
+        label={t('setting.dark_theme', 'Dark theme')}
+        onChange={(event) => setThemePreference({ dark: event.target.value })}
+        value={darkThemes.includes(dark) ? dark : DEFAULT_THEME}
+      >
+        {themeOptions(darkThemes)}
       </SelectField>
 
       <PathSelectionBox
