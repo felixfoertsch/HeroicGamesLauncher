@@ -13,16 +13,16 @@ const DisableGuideButton = () => {
   return (
     <ToggleSwitch
       description={t(
-        'setting.disableGuideButton.description',
-        'Stop the Guide/PS button from opening console mode. You can still enter it from the library.'
+        'setting.enableGuideButton-description',
+        'Let the Guide/PS button open console mode. You can always enter it from the library.'
       )}
       htmlId="disableGuideButton"
-      value={disableGuideButton}
+      value={!disableGuideButton}
       handleChange={() => {
         setDisableGuideButton(!disableGuideButton)
         updateGamepadActions()
       }}
-      title={t('setting.disable_guide_button', 'Disable console mode shortcut')}
+      title={t('setting.enableGuideButton', 'Enable console mode shortcut')}
     />
   )
 }
