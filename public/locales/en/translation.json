@@ -1342,6 +1342,7 @@
         },
         "custom_themes_path": "Custom themes path",
         "customWineProton": "Custom Wine/Proton paths",
+        "dark_theme": "Dark theme",
         "darktray": "Use dark tray icon",
         "darktrayicon": {
             "description": "Use the dark variant of the tray icon, better on light panels"
@@ -1478,6 +1479,7 @@
             "recently_played_installed": "Recently played games (only installed)"
         },
         "library_top_section": "Library top section",
+        "light_theme": "Light theme",
         "log": {
             "descriptiveNames": {
                 "game-log": "Game log of {{gameTitle}}",
@@ -1585,7 +1587,6 @@
             "warning": "Please check twice if the path is correct (click to retry)"
         },
         "scripts": "Scripts",
-        "select_theme": "Select theme",
         "show_valve_proton": {
             "confirmation": {
                 "dont_show": "Don't show them",
@@ -1639,6 +1640,12 @@
             "defaultLabel": "Default Steam runtime (native Linux games)",
             "label": "Steam runtime (native Linux games)",
             "noRuntimeOption": "None (run on host)"
+        },
+        "theme_mode": {
+            "dark": "Dark",
+            "label": "Color scheme",
+            "light": "Light",
+            "system": "Follow system"
         },
         "tools": {
             "open": "Open",

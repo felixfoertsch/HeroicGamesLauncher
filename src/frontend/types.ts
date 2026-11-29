@@ -24,6 +24,7 @@ import {
   ItchioRegisterData
 } from 'common/types/itchio'
 import { SteamAccount, SteamLoginData } from 'common/types/steam'
+import type { ThemePreference } from './helpers/themes'
 
 export type Category =
   | 'all'
@@ -77,8 +78,8 @@ export interface ContextType {
   }
   currentCustomCategories: string[]
   setCurrentCustomCategories: (newCustomCategories: string[]) => void
-  theme: string
-  setTheme: (themeName: string) => void
+  themePreference: ThemePreference
+  setThemePreference: (changes: Partial<ThemePreference>) => void
   zoomPercent: number
   setZoomPercent: (newZoomPercent: number) => void
   epic: {
@@ -223,7 +224,7 @@ declare global {
       canvas_width: number,
       canvas_height: number
     ) => Promise<string>
-    setTheme: (themeClass: string) => Promise<string>
+    setTheme: (preference: ThemePreference) => Promise<void>
     isSteamDeck: boolean
     isSteamDeckGameMode: boolean
     isFlatpak: boolean
