@@ -2,10 +2,16 @@ import type { SettingsSearchEntry } from './types'
 
 export const generalSearchEntries: SettingsSearchEntry[] = [
   {
-    id: 'theme_selector',
+    id: 'light_theme_selector',
     tab: 'general',
     sectionKey: 'settings.section.appearance',
-    titleKey: 'setting.select_theme'
+    titleKey: 'setting.light_theme'
+  },
+  {
+    id: 'dark_theme_selector',
+    tab: 'general',
+    sectionKey: 'settings.section.appearance',
+    titleKey: 'setting.dark_theme'
   },
   {
     id: 'custom_themes_path',
