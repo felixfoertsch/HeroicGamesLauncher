@@ -20,13 +20,13 @@ const IgnoreGameUpdates = () => {
   return (
     <ToggleSwitch
       description={t(
-        'setting.ignoreGameUpdates-description',
-        'Never update this game, even when a new version is available'
+        'setting.enableGameUpdates-description',
+        'Update this game when a new version is available'
       )}
       htmlId="ignoreGameUpdates"
-      value={ignoreGameUpdates}
+      value={!ignoreGameUpdates}
       handleChange={() => setIgnoreGameUpdates(!ignoreGameUpdates)}
-      title={t('setting.ignoreGameUpdates', 'Ignore game updates')}
+      title={t('setting.enableGameUpdates', 'Enable game updates')}
     />
   )
 }

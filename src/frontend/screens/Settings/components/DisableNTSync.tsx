@@ -19,16 +19,16 @@ const DisableNTSync = () => {
   return (
     <ToggleSwitch
       htmlId="disableNTSync"
-      value={disableNTSync}
+      value={!disableNTSync}
       handleChange={() => setDisableNTSync(!disableNTSync)}
-      title={t('setting.disableNTSync', 'Disable NTSync (troubleshooting)')}
+      title={t('setting.enableNTSync', 'Enable NTSync')}
       description={t(
-        'setting.disableNTSync-description',
-        'Fall back to fsync/wineserver when a game hangs or stutters with NTSync'
+        'setting.enableNTSync-description',
+        'Turn off to fall back to fsync/wineserver when a game hangs or stutters with NTSync'
       )}
       info={t(
-        'help.disableNTSync',
-        'NTSync is enabled automatically on kernels 6.14 and newer. Disabling it is only useful for troubleshooting regressions in specific games.'
+        'help.enableNTSync',
+        'NTSync is used automatically on kernels 6.14 and newer. Turning it off is only useful for troubleshooting regressions in specific games.'
       )}
     />
   )

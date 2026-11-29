@@ -21,13 +21,13 @@ const DisableUMU = () => {
   return (
     <ToggleSwitch
       description={t(
-        'setting.disableUMU-description',
-        'Launch Proton directly instead of going through the umu launcher'
+        'setting.enableUMU-description',
+        'Launch Proton through the umu launcher instead of directly'
       )}
       htmlId="disableUMU"
-      value={disableUMU}
+      value={!disableUMU}
       handleChange={() => setDisableUMU(!disableUMU)}
-      title={t('setting.disableUMU', 'Disable umu')}
+      title={t('setting.enableUMU', 'Enable umu')}
     />
   )
 }
