@@ -4,20 +4,15 @@ import {
   Settings as SettingsIcon,
   Store,
   Accessibility,
-  Heart,
   Wine,
   Download,
   Tag
 } from 'lucide-react'
-import { faDiscord } from '@fortawesome/free-brands-svg-icons'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useLocation } from 'react-router-dom'
 import { useContext } from 'react'
 import { useTranslation } from 'react-i18next'
-import { openDiscordLink } from 'frontend/helpers'
 import ContextProvider from 'frontend/state/ContextProvider'
 import QuitButton from '../QuitButton'
-import { SHOW_EXTERNAL_LINK_DIALOG_STORAGE_KEY } from 'frontend/components/UI/ExternalLinkDialog'
 import SidebarItem from '../SidebarItem'
 import { Icon } from 'frontend/components/UI'
 
@@ -34,8 +29,7 @@ export default function SidebarLinks() {
     platform,
     disableDiscounts,
     refreshLibrary,
-    libraryStatus,
-    handleExternalLinkDialog
+    libraryStatus
   } = useContext(ContextProvider)
 
   const activeDownloads = libraryStatus.filter(
@@ -60,47 +54,11 @@ export default function SidebarLinks() {
     return
   }
 
-  function handleExternalLink(linkCallback: () => void) {
-    const showDialogSetting = localStorage.getItem(
-      SHOW_EXTERNAL_LINK_DIALOG_STORAGE_KEY
-    )
-    const showExternalLinkDialog = showDialogSetting
-      ? (JSON.parse(showDialogSetting) as boolean)
-      : true
-
-    if (showExternalLinkDialog) {
-      handleExternalLinkDialog({ showDialog: true, linkCallback })
-    } else {
-      linkCallback()
-    }
-  }
-
   return (
     <div
       className="SidebarLinks Sidebar__section scrollbar--none"
       data-tour="sidebar-menu"
     >
-      <svg
-        width="0"
-        height="0"
-        aria-hidden="true"
-        focusable="false"
-        style={{ position: 'absolute' }}
-      >
-        <defs>
-          <linearGradient
-            id="heroicSupportGradient"
-            x1="0%"
-            y1="0%"
-            x2="100%"
-            y2="100%"
-          >
-            <stop offset="0%" stopColor="#4fe6f0" />
-            <stop offset="52%" stopColor="#5f8ef6" />
-            <stop offset="100%" stopColor="#7c5cf6" />
-          </linearGradient>
-        </defs>
-      </svg>
       <div className="Sidebar__sectionLabel" data-tour="sidebar-general-label">
         {t('General', 'General')}
       </div>
@@ -179,29 +137,6 @@ export default function SidebarLinks() {
         label={t('docs', 'Documentation')}
         dataTour="sidebar-docs"
       />
-
-      <div data-tour="sidebar-community">
-        <SidebarItem
-          elementType="button"
-          onClick={() => handleExternalLink(openDiscordLink)}
-          icon={<FontAwesomeIcon icon={faDiscord} />}
-          label={t('userselector.discord', 'Discord')}
-          dataTour="sidebar-discord"
-        />
-
-        <SidebarItem
-          url="/support"
-          icon={
-            <Icon
-              glyph={Heart}
-              className="Sidebar__supportIcon"
-              fill="url(#heroicSupportGradient)"
-            />
-          }
-          label={t('support.title', 'Support us')}
-          dataTour="sidebar-support"
-        />
-      </div>
     </div>
   )
 }

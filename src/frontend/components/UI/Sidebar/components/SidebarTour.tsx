@@ -54,11 +54,11 @@ const SidebarTour: React.FC<SidebarTourProps> = ({ isCollapsed = false }) => {
     },
     {
       element: isCollapsed
-        ? '[data-tour="sidebar-community"]'
+        ? '[data-tour="sidebar-docs"]'
         : '[data-tour="sidebar-community-label"]',
       intro: t(
         'tour.sidebar.communityIntro',
-        'Community opens the Heroic documentation, the Discord server and the Support us page.'
+        'Community opens the Heroic documentation.'
       ),
       title: t('tour.sidebar.communitySectionTitle', 'Community'),
       position
