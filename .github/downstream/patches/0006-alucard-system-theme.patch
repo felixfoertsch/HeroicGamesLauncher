@@ -1,0 +1,850 @@
+From 6d0f022ce47839f9787a3c95549228e81ae2d161 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Felix=20F=C3=B6rtsch?= <mail@felixfoertsch.de>
+Date: Sun, 29 Nov 2026 10:00:06 +0100
+Subject: [PATCH 1/2] feat: Set a light and a dark theme, add Alucard
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Add Alucard as the light counterpart of Dracula. Replace the theme picker with a light theme, a dark theme and a switch to follow the system, always use the light theme or always use the dark theme. Following the system switches live. Custom CSS themes are offered in both lists. An existing theme choice stays in use as the light or dark theme, the former System theme becomes Alucard and Dracula following the system, and new profiles keep the Heroic theme.
+---
+ e2e/themes.spec.ts                            | 52 +++++++++++++
+ public/locales/en/translation.json            |  9 ++-
+ src/common/__tests__/themes.test.ts           | 52 +++++++++++++
+ src/common/types/electron_store.ts            |  4 +
+ .../UI/ThemeSelector/index.stories.tsx        | 78 ++++++++++++++++---
+ .../components/UI/ThemeSelector/index.tsx     | 78 +++++++++++++++----
+ src/frontend/helpers/themeStore.ts            | 16 ++++
+ src/frontend/helpers/themes.ts                | 62 +++++++++++++++
+ src/frontend/index.tsx                        | 47 +++++++----
+ src/frontend/state/ContextProvider.tsx        |  5 +-
+ src/frontend/state/GlobalState.tsx            | 33 +++-----
+ src/frontend/themes.scss                      | 55 +++++++++++++
+ src/frontend/types.ts                         |  7 +-
+ 13 files changed, 427 insertions(+), 71 deletions(-)
+ create mode 100644 e2e/themes.spec.ts
+ create mode 100644 src/common/__tests__/themes.test.ts
+ create mode 100644 src/frontend/helpers/themeStore.ts
+
+diff --git a/e2e/themes.spec.ts b/e2e/themes.spec.ts
+new file mode 100644
+index 00000000..08b488c8
+--- /dev/null
++++ b/e2e/themes.spec.ts
+@@ -0,0 +1,52 @@
++import { expect } from '@playwright/test'
++import { electronTest } from './helpers'
++
++electronTest('Light and dark themes', async (app, page) => {
++  const body = page.locator('body')
++  const mode = (name: string) => page.getByRole('tab', { name, exact: true })
++  const pick = async (id: string, theme: string) => {
++    await page.locator(`#${id}`).click()
++    await page.getByRole('option', { name: theme, exact: true }).click()
++  }
++
++  await expect(page.locator('.Sidebar')).toBeVisible()
++  await page.evaluate(() => {
++    window.location.hash = '#/accessibility'
++  })
++
++  // new profiles keep the Heroic theme
++  await expect(mode('Dark')).toHaveAttribute('aria-selected', 'true')
++  await expect(body).toHaveClass(/(^| )midnightMirage( |$)/)
++
++  // a theme for the other scheme does not change what is shown
++  await pick('light_theme_selector', 'Nord Light')
++  await expect(body).toHaveClass(/(^| )midnightMirage( |$)/)
++  await pick('dark_theme_selector', 'Dracula')
++  await expect(body).toHaveClass(/(^| )dracula( |$)/)
++  await expect(body).not.toHaveClass(/midnightMirage/)
++
++  // the switch overrides the system
++  await page.emulateMedia({ colorScheme: 'dark' })
++  await mode('Light').click()
++  await expect(body).toHaveClass(/(^| )nord-light( |$)/)
++  await expect(body).not.toHaveClass(/dracula/)
++
++  // following the system changes live and keeps other body classes
++  await page.evaluate(() => document.body.classList.add('state-probe'))
++  await mode('Follow system').click()
++  await expect(body).toHaveClass(/(^| )dracula( |$)/)
++  await page.emulateMedia({ colorScheme: 'light' })
++  await expect(body).toHaveClass(/(^| )nord-light( |$)/)
++  await expect(body).toHaveClass(/state-probe/)
++
++  // choices survive a restart of the renderer
++  await page.reload()
++  await expect(page.locator('.Sidebar')).toBeVisible()
++  await expect(body).toHaveClass(/(^| )nord-light( |$)/)
++  await page.evaluate(() => {
++    window.location.hash = '#/accessibility'
++  })
++  await expect(mode('Follow system')).toHaveAttribute('aria-selected', 'true')
++  await expect(page.locator('#light_theme_selector')).toHaveText('Nord Light')
++  await expect(page.locator('#dark_theme_selector')).toHaveText('Dracula')
++})
+diff --git a/public/locales/en/translation.json b/public/locales/en/translation.json
+index fcb84331..d9fd2078 100644
+--- a/public/locales/en/translation.json
++++ b/public/locales/en/translation.json
+@@ -1217,6 +1217,7 @@
+         },
+         "custom_themes_path": "Custom themes path",
+         "customWineProton": "Custom Wine/Proton paths",
++        "dark_theme": "Dark theme",
+         "darktray": "Use dark tray icon",
+         "darktrayicon": {
+             "description": "Use the dark variant of the tray icon, better on light panels"
+@@ -1349,6 +1350,7 @@
+             "recently_played_installed": "Recently played games (only installed)"
+         },
+         "library_top_section": "Library top section",
++        "light_theme": "Light theme",
+         "log": {
+             "descriptiveNames": {
+                 "game-log": "Game log of {{gameTitle}}",
+@@ -1454,7 +1456,6 @@
+             "warning": "Please check twice if the path is correct (click to retry)"
+         },
+         "scripts": "Scripts",
+-        "select_theme": "Select theme",
+         "show_valve_proton": {
+             "confirmation": {
+                 "dont_show": "Don't show them",
+@@ -1495,6 +1496,12 @@
+             "label": "Steam runtime (native Linux games)",
+             "noRuntimeOption": "None (run on host)"
+         },
++        "theme_mode": {
++            "dark": "Dark",
++            "label": "Color scheme",
++            "light": "Light",
++            "system": "Follow system"
++        },
+         "tools": {
+             "open": "Open",
+             "running": "Running...",
+diff --git a/src/common/__tests__/themes.test.ts b/src/common/__tests__/themes.test.ts
+new file mode 100644
+index 00000000..283c7d57
+--- /dev/null
++++ b/src/common/__tests__/themes.test.ts
+@@ -0,0 +1,52 @@
++import {
++  defaultThemes,
++  resolveTheme,
++  toThemePreference
++} from 'frontend/helpers/themes'
++
++describe('theme preference', () => {
++  test('keeps the Heroic theme for new profiles', () => {
++    expect(toThemePreference({})).toEqual({
++      mode: 'dark',
++      light: 'alucard',
++      dark: 'midnightMirage'
++    })
++  })
++
++  test.each([
++    ['system', 'system', 'alucard', 'dracula'],
++    ['alucard', 'light', 'alucard', 'midnightMirage'],
++    ['nord-light', 'light', 'nord-light', 'midnightMirage'],
++    ['dracula', 'dark', 'alucard', 'dracula'],
++    ['marine-classic', 'dark', 'alucard', 'marine'],
++    ['custom.css', 'dark', 'alucard', 'custom.css']
++  ])('takes over the single theme %s', (theme, mode, light, dark) => {
++    expect(toThemePreference({ theme })).toEqual({ mode, light, dark })
++  })
++
++  test('prefers the new settings over the single theme', () => {
++    expect(
++      toThemePreference({
++        theme: 'system',
++        themeMode: 'light',
++        lightTheme: 'candy-light',
++        darkTheme: 'nord-dark'
++      })
++    ).toEqual({ mode: 'light', light: 'candy-light', dark: 'nord-dark' })
++    expect(toThemePreference({ themeMode: 'sepia' }).mode).toBe('dark')
++  })
++
++  test.each([
++    ['system', true, 'nord-dark'],
++    ['system', false, 'nord-light'],
++    ['light', true, 'nord-light'],
++    ['dark', false, 'nord-dark']
++  ] as const)('mode %s with a dark system %s shows %s', (mode, dark, shown) => {
++    const preference = { mode, light: 'nord-light', dark: 'nord-dark' }
++    expect(resolveTheme(preference, dark).theme).toBe(shown)
++  })
++
++  test('has no system entry in the theme lists', () => {
++    expect(defaultThemes).not.toHaveProperty('system')
++  })
++})
+diff --git a/src/common/types/electron_store.ts b/src/common/types/electron_store.ts
+index 4b9a4cbf..93ed9f43 100644
+--- a/src/common/types/electron_store.ts
++++ b/src/common/types/electron_store.ts
+@@ -37,7 +37,11 @@ export interface StoreStructure {
+       favourites: FavouriteGame[]
+       customCategories: Record<string, string[]>
+     }
++    /** Only read: themeMode, lightTheme and darkTheme replaced it */
+     theme: string
++    themeMode: string
++    lightTheme: string
++    darkTheme: string
+     zoomPercent: number
+     contentFontFamily: string
+     actionsFontFamily: string
+diff --git a/src/frontend/components/UI/ThemeSelector/index.stories.tsx b/src/frontend/components/UI/ThemeSelector/index.stories.tsx
+index d416c6dd..9aec95ca 100644
+--- a/src/frontend/components/UI/ThemeSelector/index.stories.tsx
++++ b/src/frontend/components/UI/ThemeSelector/index.stories.tsx
+@@ -1,9 +1,13 @@
+ import { useContext } from 'react'
+-import { expect } from 'storybook/test'
++import { expect, fn, screen, waitFor, within } from 'storybook/test'
+ import type { Decorator, Meta, StoryObj } from '@storybook/react-vite'
+ 
+ import ContextProvider from 'frontend/state/ContextProvider'
+-import { defaultThemes } from 'frontend/helpers/themes'
++import {
++  defaultThemes,
++  isLightTheme,
++  toThemePreference
++} from 'frontend/helpers/themes'
+ import { ThemeSelector } from '.'
+ 
+ const meta = {
+@@ -13,7 +17,7 @@ const meta = {
+     docs: {
+       description: {
+         component:
+-          'Theme picker from the accessibility settings. It lists the built-in themes plus any CSS file found in the custom themes folder.'
++          'Theme picker from the accessibility settings: a light theme, a dark theme and a switch to follow the system or keep one of them. Custom CSS files from the custom themes folder are offered in both lists.'
+       }
+     }
+   }
+@@ -29,7 +33,12 @@ const WithRemovedTheme: Decorator = (Story) => {
+   const appContext = useContext(ContextProvider)
+ 
+   return (
+-    <ContextProvider.Provider value={{ ...appContext, theme: 'heroicTheme' }}>
++    <ContextProvider.Provider
++      value={{
++        ...appContext,
++        themePreference: { mode: 'dark', light: 'gone.css', dark: 'gone.css' }
++      }}
++    >
+       <Story />
+     </ContextProvider.Provider>
+   )
+@@ -38,7 +47,38 @@ const WithRemovedTheme: Decorator = (Story) => {
+ export const RemovedThemeFallsBackToDefault: Story = {
+   decorators: [WithRemovedTheme],
+   play: async ({ canvas }) => {
+-    await expect(canvas.getByRole('combobox')).toHaveTextContent('Heroic Theme')
++    const [light, dark] = canvas.getAllByRole('combobox')
++    await expect(light).toHaveTextContent('Alucard')
++    await expect(dark).toHaveTextContent('Heroic Theme')
++  }
++}
++
++const setThemePreference = fn()
++
++const WithSpy: Decorator = (Story) => {
++  const appContext = useContext(ContextProvider)
++
++  return (
++    <ContextProvider.Provider
++      value={{
++        ...appContext,
++        themePreference: toThemePreference({ theme: 'system' }),
++        setThemePreference
++      }}
++    >
++      <Story />
++    </ContextProvider.Provider>
++  )
++}
++
++export const SwitchesBetweenSystemLightAndDark: Story = {
++  decorators: [WithSpy],
++  play: async ({ canvas, userEvent }) => {
++    await expect(
++      canvas.getByRole('tab', { name: 'Follow system' })
++    ).toHaveAttribute('aria-selected', 'true')
++    await userEvent.click(canvas.getByRole('tab', { name: 'Light' }))
++    await expect(setThemePreference).toHaveBeenLastCalledWith({ mode: 'light' })
+   }
+ }
+ 
+@@ -51,18 +91,32 @@ export const WithCustomThemes: Story = {
+     }
+   },
+   play: async ({ canvas, userEvent }) => {
+-    await userEvent.click(canvas.getByRole('combobox'))
+-
+-    await expect(document.body).toHaveTextContent('neon.css')
++    for (const index of [0, 1]) {
++      await userEvent.click(canvas.getAllByRole('combobox')[index])
++      await expect(
++        await screen.findByRole('option', { name: 'neon.css' })
++      ).toBeInTheDocument()
++      await userEvent.keyboard('{Escape}')
++      await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
++    }
+   }
+ }
+ 
+ export const ListsEveryBuiltInTheme: Story = {
+   play: async ({ canvas, userEvent }) => {
+-    await userEvent.click(canvas.getByRole('combobox'))
+-
+-    for (const label of Object.values(defaultThemes)) {
+-      await expect(document.body).toHaveTextContent(label)
++    for (const [index, light] of [true, false].entries()) {
++      await userEvent.click(canvas.getAllByRole('combobox')[index])
++      const listbox = await screen.findByRole('listbox')
++      const labels = within(listbox)
++        .getAllByRole('option')
++        .map((option) => option.textContent)
++      await expect(labels).toEqual(
++        Object.keys(defaultThemes)
++          .filter((theme) => isLightTheme(theme) === light)
++          .map((theme) => defaultThemes[theme])
++      )
++      await userEvent.keyboard('{Escape}')
++      await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+     }
+   }
+ }
+diff --git a/src/frontend/components/UI/ThemeSelector/index.tsx b/src/frontend/components/UI/ThemeSelector/index.tsx
+index 3cdb79a5..4d98a323 100644
+--- a/src/frontend/components/UI/ThemeSelector/index.tsx
++++ b/src/frontend/components/UI/ThemeSelector/index.tsx
+@@ -1,20 +1,42 @@
+ import { useContext, useEffect, useState } from 'react'
+ import { useTranslation } from 'react-i18next'
+ import ContextProvider from 'frontend/state/ContextProvider'
+-import { SelectField, PathSelectionBox } from '..'
++import { SelectField, SettingRow, PathSelectionBox } from '..'
++import SegmentedControl from '../SegmentedControl'
+ import { AppSettings } from 'common/types'
+ import { writeConfig } from 'frontend/helpers'
+-import { DEFAULT_THEME, defaultThemes } from 'frontend/helpers/themes'
++import {
++  DEFAULT_LIGHT_THEME,
++  DEFAULT_THEME,
++  defaultThemes,
++  isBuiltinTheme,
++  isLightTheme,
++  type ThemeMode
++} from 'frontend/helpers/themes'
+ import { hasHelp } from 'frontend/hooks/hasHelp'
+ import { MenuItem } from '@mui/material'
++import { Monitor, Moon, Sun } from 'lucide-react'
+ 
+ export const ThemeSelector = () => {
+-  const { theme, setTheme } = useContext(ContextProvider)
++  const { themePreference, setThemePreference } = useContext(ContextProvider)
+   const { t } = useTranslation()
+   const [appConfig, setAppConfig] = useState<AppSettings | null>(null)
+   const [themesPath, setThemesPath] = useState('')
+   const [themes, setThemes] = useState<string[]>(Object.keys(defaultThemes))
+-  const selectedTheme = themes.includes(theme) ? theme : DEFAULT_THEME
++  const { mode, light, dark } = themePreference
++
++  // custom themes can be light or dark, so both lists offer them
++  const lightThemes = themes.filter(
++    (theme) => !isBuiltinTheme(theme) || isLightTheme(theme)
++  )
++  const darkThemes = themes.filter((theme) => !isLightTheme(theme))
++
++  const themeOptions = (names: string[]) =>
++    names.map((name) => (
++      <MenuItem key={name} value={name}>
++        {defaultThemes[name] || name}
++      </MenuItem>
++    ))
+ 
+   hasHelp(
+     'customThemesPath',
+@@ -54,17 +76,47 @@ export const ThemeSelector = () => {
+ 
+   return (
+     <>
++      <SettingRow label={t('setting.theme_mode.label', 'Color scheme')}>
++        <SegmentedControl<ThemeMode>
++          aria-label={t('setting.theme_mode.label', 'Color scheme')}
++          value={mode}
++          onChange={(newMode) => setThemePreference({ mode: newMode })}
++          items={[
++            {
++              value: 'system',
++              label: t('setting.theme_mode.system', 'Follow system'),
++              glyph: Monitor
++            },
++            {
++              value: 'light',
++              label: t('setting.theme_mode.light', 'Light'),
++              glyph: Sun
++            },
++            {
++              value: 'dark',
++              label: t('setting.theme_mode.dark', 'Dark'),
++              glyph: Moon
++            }
++          ]}
++        />
++      </SettingRow>
++
++      <SelectField
++        htmlId="light_theme_selector"
++        label={t('setting.light_theme', 'Light theme')}
++        onChange={(event) => setThemePreference({ light: event.target.value })}
++        value={lightThemes.includes(light) ? light : DEFAULT_LIGHT_THEME}
++      >
++        {themeOptions(lightThemes)}
++      </SelectField>
++
+       <SelectField
+-        htmlId="theme_selector"
+-        label={t('setting.select_theme', 'Select theme')}
+-        onChange={(event) => setTheme(event.target.value)}
+-        value={selectedTheme}
++        htmlId="dark_theme_selector"
++        label={t('setting.dark_theme', 'Dark theme')}
++        onChange={(event) => setThemePreference({ dark: event.target.value })}
++        value={darkThemes.includes(dark) ? dark : DEFAULT_THEME}
+       >
+-        {themes.map((key) => (
+-          <MenuItem key={key} value={key}>
+-            {defaultThemes[key] || key}
+-          </MenuItem>
+-        ))}
++        {themeOptions(darkThemes)}
+       </SelectField>
+ 
+       <PathSelectionBox
+diff --git a/src/frontend/helpers/themeStore.ts b/src/frontend/helpers/themeStore.ts
+new file mode 100644
+index 00000000..de545e27
+--- /dev/null
++++ b/src/frontend/helpers/themeStore.ts
+@@ -0,0 +1,16 @@
++import { configStore } from './electronStores'
++import { toThemePreference, type ThemePreference } from './themes'
++
++export const loadThemePreference = (): ThemePreference =>
++  toThemePreference({
++    themeMode: configStore.get_nodefault('themeMode'),
++    lightTheme: configStore.get_nodefault('lightTheme'),
++    darkTheme: configStore.get_nodefault('darkTheme'),
++    theme: configStore.get_nodefault('theme')
++  })
++
++export const saveThemePreference = ({ mode, light, dark }: ThemePreference) => {
++  configStore.set('themeMode', mode)
++  configStore.set('lightTheme', light)
++  configStore.set('darkTheme', dark)
++}
+diff --git a/src/frontend/helpers/themes.ts b/src/frontend/helpers/themes.ts
+index 15441ff8..757330bd 100644
+--- a/src/frontend/helpers/themes.ts
++++ b/src/frontend/helpers/themes.ts
+@@ -1,10 +1,28 @@
+ export const DEFAULT_THEME = 'midnightMirage'
++export const DEFAULT_LIGHT_THEME = 'alucard'
++
++export type ThemeMode = 'system' | 'light' | 'dark'
++
++export interface ThemePreference {
++  mode: ThemeMode
++  light: string
++  dark: string
++}
++
++export interface StoredThemes {
++  themeMode?: string
++  lightTheme?: string
++  darkTheme?: string
++  /** Single theme used before light and dark themes could be set separately */
++  theme?: string
++}
+ 
+ export const defaultThemes: Record<string, string> = {
+   midnightMirage: 'Heroic Theme',
+   cyberSpaceOasis: 'Cyberspace Oasis',
+   'high-contrast': 'High Contrast',
+   'old-school': 'Old School Heroic',
++  alucard: 'Alucard',
+   dracula: 'Dracula',
+   marine: 'Marine',
+   zombie: 'Zombie',
+@@ -20,6 +38,8 @@ export const defaultThemes: Record<string, string> = {
+   cyberpunk: 'Cyberpunk'
+ }
+ 
++const lightThemes = ['alucard', 'nord-light', 'candy-light', 'onePiece']
++
+ const legacyThemes: Record<string, string> = {
+   heroicTheme: 'midnightMirage',
+   classic: 'cyberSpaceOasis',
+@@ -33,5 +53,47 @@ export const migrateTheme = (theme: string) => legacyThemes[theme] ?? theme
+ export const isBuiltinTheme = (theme: string) =>
+   theme === DEFAULT_THEME || Object.keys(defaultThemes).includes(theme)
+ 
++export const isLightTheme = (theme: string) => lightThemes.includes(theme)
++
++const isThemeMode = (mode?: string): mode is ThemeMode =>
++  mode === 'system' || mode === 'light' || mode === 'dark'
++
++/**
++ * Reads the stored themes. Values which were never set follow from the single
++ * theme of older versions, so that theme stays in use.
++ */
++export const toThemePreference = ({
++  themeMode,
++  lightTheme,
++  darkTheme,
++  theme: storedTheme
++}: StoredThemes): ThemePreference => {
++  const theme = migrateTheme(storedTheme || DEFAULT_THEME)
++  const followedSystem = theme === 'system'
++  const wasLight = isLightTheme(theme)
++
++  let mode: ThemeMode = wasLight ? 'light' : 'dark'
++  if (followedSystem) mode = 'system'
++  let dark = wasLight ? DEFAULT_THEME : theme
++  if (followedSystem) dark = 'dracula'
++
++  return {
++    mode: isThemeMode(themeMode) ? themeMode : mode,
++    light: migrateTheme(lightTheme || (wasLight ? theme : DEFAULT_LIGHT_THEME)),
++    dark: migrateTheme(darkTheme || dark)
++  }
++}
++
++/** The theme to show, and the one to show if it is not available */
++export const resolveTheme = (
++  { mode, light, dark }: ThemePreference,
++  prefersDark: boolean
++) => {
++  const useDark = mode === 'system' ? prefersDark : mode === 'dark'
++  return useDark
++    ? { theme: dark, fallback: DEFAULT_THEME }
++    : { theme: light, fallback: DEFAULT_LIGHT_THEME }
++}
++
+ export const toThemeClassName = (theme: string) =>
+   theme.replace('.css', '').replace(/[\s.]/, '_')
+diff --git a/src/frontend/index.tsx b/src/frontend/index.tsx
+index 9288a57b..8a7dacf1 100644
+--- a/src/frontend/index.tsx
++++ b/src/frontend/index.tsx
+@@ -11,11 +11,12 @@ import GlobalState from './state/GlobalState'
+ import { initShortcuts } from './helpers/shortcuts'
+ import { configStore } from './helpers/electronStores'
+ import { initOnlineMonitor } from './helpers/onlineMonitor'
++import { loadThemePreference } from './helpers/themeStore'
+ import {
+-  DEFAULT_THEME,
+   isBuiltinTheme,
+-  migrateTheme,
+-  toThemeClassName
++  resolveTheme,
++  toThemeClassName,
++  type ThemePreference
+ } from './helpers/themes'
+ import Loading from './screens/Loading'
+ 
+@@ -133,11 +134,18 @@ root.render(
+   // </React.StrictMode>
+ )
+ 
++const prefersDark = window.matchMedia('(prefers-color-scheme: dark)')
++let themePreference = loadThemePreference()
++let themeClasses: string[] = []
++let themeRequest = 0
++
+ // helper function to set the theme class and load custom css if needed
+-window.setTheme = async (themeClass: string) => {
+-  document.querySelector('style.customTheme')?.remove()
++window.setTheme = async (preference: ThemePreference) => {
++  themePreference = preference
++  const request = ++themeRequest
+ 
+-  let theme = migrateTheme(themeClass)
++  const resolved = resolveTheme(preference, prefersDark.matches)
++  let { theme } = resolved
+   let cssContent = ''
+ 
+   if (!isBuiltinTheme(theme)) {
+@@ -147,16 +155,17 @@ window.setTheme = async (themeClass: string) => {
+       cssContent = ''
+     }
+ 
++    // A newer change won while the custom css was loading
++    if (request !== themeRequest) return
++
+     // Unknown themes are treated as custom ones, so a theme removed from
+     // Heroic would leave the body without any theme variables.
+     if (!cssContent) {
+-      theme = DEFAULT_THEME
++      theme = resolved.fallback
+     }
+   }
+ 
+-  if (theme !== themeClass) {
+-    configStore.set('theme', theme)
+-  }
++  document.querySelector('style.customTheme')?.remove()
+ 
+   if (!isBuiltinTheme(theme)) {
+     const style = document.createElement('style')
+@@ -165,9 +174,12 @@ window.setTheme = async (themeClass: string) => {
+     document.body.insertAdjacentElement('afterbegin', style)
+   }
+ 
+-  document.body.className = isBuiltinTheme(theme)
+-    ? theme
+-    : toThemeClassName(theme)
++  // Swap only the theme: other code keeps its own state classes on the body
++  document.body.classList.remove(...themeClasses)
++  themeClasses = (isBuiltinTheme(theme) ? theme : toThemeClassName(theme))
++    .split(/\s+/)
++    .filter(Boolean)
++  document.body.classList.add(...themeClasses)
+ 
+   if (navigator.windowControlsOverlay?.visible) {
+     const titlebarOverlay = Object.fromEntries(
+@@ -182,12 +194,13 @@ window.setTheme = async (themeClass: string) => {
+     )
+     window.api.setTitleBarOverlay(titlebarOverlay)
+   }
+-
+-  return theme
+ }
+ 
+-const themeClass = configStore.get('theme', DEFAULT_THEME)
+-void window.setTheme(themeClass)
++void window.setTheme(themePreference)
++
++prefersDark.addEventListener('change', () => {
++  if (themePreference.mode === 'system') void window.setTheme(themePreference)
++})
+ 
+ // helper function to generate images for steam
+ // image is centered, sides are padded with blurred image
+diff --git a/src/frontend/state/ContextProvider.tsx b/src/frontend/state/ContextProvider.tsx
+index 780a7e9b..cd5c3414 100644
+--- a/src/frontend/state/ContextProvider.tsx
++++ b/src/frontend/state/ContextProvider.tsx
+@@ -1,4 +1,5 @@
+ import React from 'react'
++import { toThemePreference } from 'frontend/helpers/themes'
+ 
+ import { ContextType } from 'frontend/types'
+ 
+@@ -88,8 +89,8 @@ const initialContext: ContextType = {
+     removeCategory: () => null,
+     renameCategory: () => null
+   },
+-  theme: 'midnightMirage',
+-  setTheme: () => null,
++  themePreference: toThemePreference({}),
++  setThemePreference: () => null,
+   zoomPercent: 100,
+   setZoomPercent: () => null,
+   allTilesInColor: false,
+diff --git a/src/frontend/state/GlobalState.tsx b/src/frontend/state/GlobalState.tsx
+index 4a84caa9..9d261c3b 100644
+--- a/src/frontend/state/GlobalState.tsx
++++ b/src/frontend/state/GlobalState.tsx
+@@ -43,7 +43,8 @@ import {
+   steamInstalledGamesStore,
+   steamLibraryStore
+ } from '../helpers/electronStores'
+-import { DEFAULT_THEME, isBuiltinTheme, migrateTheme } from '../helpers/themes'
++import { loadThemePreference, saveThemePreference } from '../helpers/themeStore'
++import type { ThemePreference } from '../helpers/themes'
+ import { NileRegisterData } from 'common/types/nile'
+ import { ItchioOAuthCodeData, ItchioRegisterData } from 'common/types/itchio'
+ import { SteamAccount, SteamLoginData } from 'common/types/steam'
+@@ -106,7 +107,7 @@ interface StateProps {
+   favouriteGames: FavouriteGame[]
+   customCategories: Record<string, string[]>
+   currentCustomCategories: string[]
+-  theme: string
++  themePreference: ThemePreference
+   isFullscreen: boolean
+   isFrameless: boolean
+   zoomPercent: number
+@@ -286,7 +287,7 @@ class GlobalState extends PureComponent<Props> {
+     ),
+     favouriteGames: configStore.get('games.favourites', []),
+     customCategories: configStore.get('games.customCategories', {}),
+-    theme: migrateTheme(configStore.get('theme', DEFAULT_THEME)),
++    themePreference: loadThemePreference(),
+     isFullscreen: false,
+     isFrameless: false,
+     zoomPercent: configStore.get('zoomPercent', 100),
+@@ -344,15 +345,11 @@ class GlobalState extends PureComponent<Props> {
+     document.querySelector('html')?.setAttribute('lang', newLanguage)
+   }
+ 
+-  setTheme = (newThemeName: string) => {
+-    configStore.set('theme', newThemeName)
+-    this.setState({ theme: newThemeName })
+-    void window.setTheme(newThemeName).then((theme) => {
+-      if (theme !== newThemeName) {
+-        configStore.set('theme', theme)
+-        this.setState({ theme })
+-      }
+-    })
++  setThemePreference = (changes: Partial<ThemePreference>) => {
++    const themePreference = { ...this.state.themePreference, ...changes }
++    saveThemePreference(themePreference)
++    this.setState({ themePreference })
++    void window.setTheme(themePreference)
+   }
+ 
+   zoomTimer: NodeJS.Timeout | undefined = undefined
+@@ -1116,16 +1113,6 @@ class GlobalState extends PureComponent<Props> {
+       platform
+     } = this.state
+ 
+-    // Re-apply the theme with the same fallback used on startup, so a stale
+-    // theme value ends up as the default theme in the selector as well.
+-    if (!isBuiltinTheme(this.state.theme)) {
+-      const appliedTheme = await window.setTheme(this.state.theme)
+-      if (appliedTheme !== this.state.theme) {
+-        configStore.set('theme', appliedTheme)
+-        this.setState({ theme: appliedTheme })
+-      }
+-    }
+-
+     if (steam.enabled) {
+       void this.loadSteamUsers()
+     }
+@@ -1492,7 +1479,7 @@ class GlobalState extends PureComponent<Props> {
+           },
+           handleLibraryTopSection: this.handleLibraryTopSection,
+           handleExperimentalFeatures: this.handleExperimentalFeatures,
+-          setTheme: this.setTheme,
++          setThemePreference: this.setThemePreference,
+           setZoomPercent: this.setZoomPercent,
+           setAllTilesInColor: this.setAllTilesInColor,
+           setTitlesAlwaysVisible: this.setTitlesAlwaysVisible,
+diff --git a/src/frontend/themes.scss b/src/frontend/themes.scss
+index a9d52a85..d8891d39 100644
+--- a/src/frontend/themes.scss
++++ b/src/frontend/themes.scss
+@@ -346,6 +346,57 @@ body.dracula {
+   }
+ }
+ 
++body.alucard {
++  --accent: #644ac9;
++  --accent-overlay: #503ba1;
++  --navbar-accent: #644ac9;
++  --on-nav-accent: #644ac9;
++  --background: #fffbeb;
++  --body-background: #fffbeb;
++  --background-darker: var(--body-background);
++  --background-lighter: #ece9df;
++  --current-background: var(--body-background);
++  --navbar-background: #ece9df;
++  --navbar-active: var(--accent);
++  --navbar-active-background: #cfcfde;
++  --gradient-body-background: var(--body-background);
++  --input-background: #ece9df;
++  --modal-background: var(--body-background);
++  --modal-border: #ceccc0;
++  --divider: #ceccc0;
++  --success: #146f0a;
++  --success-hover: #126609;
++  --status-success: #146f0a;
++  --status-success-hover: #126609;
++  --primary: #a3144d;
++  --primary-hover: #931245;
++  --danger: #af3224;
++  --danger-hover: #b73426;
++  --status-danger: #af3224;
++  --status-danger-hover: #b73426;
++  --status-warning: #725f12;
++  --status-warning-hover: #776313;
++  --text-title: var(--on-panel);
++  --text-default: var(--on-panel);
++  --text-hover: var(--on-panel);
++  --icons-background: #ece9df;
++  --osk-background: var(--body-background);
++  --osk-button-background: var(--input-background);
++  --osk-button-border: var(--navbar-background);
++  --action-icon: #6c664b;
++  --action-icon-hover: var(--accent);
++  --action-icon-active: var(--accent);
++  --primary-button: #644ac9;
++  --install-button: #036690;
++  --secondary-button: #036690;
++  --success-button: #146f0a;
++  --tour-popup-background: var(--input-background);
++
++  .heroicVersion {
++    color: var(--text-default);
++  }
++}
++
+ body.nord-light {
+   --card-overlay-bg: rgba(46, 52, 64, 0.75);
+   --background-light: #eceff4;
+@@ -961,6 +1012,10 @@ body.dracula {
+   --gradient-brand: linear-gradient(100deg, var(--role-brand) 0%, #ff79c6 100%);
+ }
+ 
++body.alucard {
++  --gradient-brand: linear-gradient(100deg, var(--role-brand) 0%, #a3144d 100%);
++}
++
+ body.nord-light {
+   --gradient-brand: linear-gradient(100deg, var(--role-brand) 0%, #b48ead 100%);
+ }
+diff --git a/src/frontend/types.ts b/src/frontend/types.ts
+index e40d2b25..399f165c 100644
+--- a/src/frontend/types.ts
++++ b/src/frontend/types.ts
+@@ -24,6 +24,7 @@ import {
+   ItchioRegisterData
+ } from 'common/types/itchio'
+ import { SteamAccount, SteamLoginData } from 'common/types/steam'
++import type { ThemePreference } from './helpers/themes'
+ 
+ export type Category =
+   | 'all'
+@@ -74,8 +75,8 @@ export interface ContextType {
+   }
+   currentCustomCategories: string[]
+   setCurrentCustomCategories: (newCustomCategories: string[]) => void
+-  theme: string
+-  setTheme: (themeName: string) => void
++  themePreference: ThemePreference
++  setThemePreference: (changes: Partial<ThemePreference>) => void
+   zoomPercent: number
+   setZoomPercent: (newZoomPercent: number) => void
+   epic: {
+@@ -208,7 +209,7 @@ declare global {
+       canvas_width: number,
+       canvas_height: number
+     ) => Promise<string>
+-    setTheme: (themeClass: string) => Promise<string>
++    setTheme: (preference: ThemePreference) => Promise<void>
+     isSteamDeck: boolean
+     isSteamDeckGameMode: boolean
+     isFlatpak: boolean
+-- 
+2.56.0
+
