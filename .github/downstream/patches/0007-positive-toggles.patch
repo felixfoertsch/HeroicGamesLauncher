@@ -1,0 +1,880 @@
+From f393886f7d7e674c785e1b3d3eee69722401f6e1 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Felix=20F=C3=B6rtsch?= <mail@felixfoertsch.de>
+Date: Sun, 29 Nov 2026 15:51:33 +0100
+Subject: [PATCH 2/2] feat: Word toggles positively
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Replace every toggle worded as disable, hide, ignore or without with its positive counterpart: settings, accessibility, per-game settings, Deals filters, the external link prompt and the Adtraction warning. A toggle that is on now means that the feature is active. Stored settings keep their names and values, so existing configurations and default behavior stay unchanged. The reworded strings use new keys, so other languages show English until they are translated. The exit-to-tray description moves from the tray icon toggle to the toggle it describes.
+---
+ e2e/positive_toggles.spec.ts                  | 67 +++++++++++++++++
+ public/locales/en/translation.json            | 74 +++++++++----------
+ .../UI/ExternalLinkDialog/index.tsx           | 16 ++--
+ src/frontend/screens/Accessibility/index.tsx  | 18 ++---
+ .../components/DiscountFilters/index.tsx      | 12 +--
+ .../Settings/components/DisableController.tsx | 10 +--
+ .../components/DisableGOGPresence.tsx         |  8 +-
+ .../components/DisableGuideButton.tsx         |  8 +-
+ .../Settings/components/DisableLogs.tsx       |  8 +-
+ .../Settings/components/DisableNTSync.tsx     | 12 +--
+ .../Settings/components/DisableUMU.tsx        |  8 +-
+ .../Settings/components/DownloadNoHTTPS.tsx   | 11 +--
+ .../components/HideChangelogOnStartup.tsx     | 11 +--
+ .../components/HideWindowOnProtocolLaunch.tsx | 10 +--
+ .../Settings/components/IgnoreGameUpdates.tsx |  8 +-
+ .../Settings/components/PlaytimeSync.tsx      | 11 +--
+ .../Settings/components/TraySettings.tsx      | 14 ++--
+ .../Settings/components/UmuOptions.tsx        | 12 +--
+ .../screens/Settings/search/advanced.ts       |  6 +-
+ .../screens/Settings/search/gamepad.ts        |  4 +-
+ .../screens/Settings/search/general.ts        |  6 +-
+ .../screens/Settings/search/runners.ts        |  2 +-
+ src/frontend/screens/WebView/index.tsx        |  8 +-
+ 23 files changed, 198 insertions(+), 146 deletions(-)
+ create mode 100644 e2e/positive_toggles.spec.ts
+
+diff --git a/e2e/positive_toggles.spec.ts b/e2e/positive_toggles.spec.ts
+new file mode 100644
+index 00000000..7c0994fa
+--- /dev/null
++++ b/e2e/positive_toggles.spec.ts
+@@ -0,0 +1,67 @@
++import { expect } from '@playwright/test'
++import { electronTest } from './helpers'
++
++const NEGATIVE =
++  /^(disable|hide|ignore|skip|stop|no|don['’]t|do not)\b|\bwithout\b/i
++
++electronTest('Toggles are worded positively', async (app, page) => {
++  const go = (hash: string) =>
++    page.evaluate((target) => {
++      window.location.hash = target
++    }, hash)
++  const settings = () => page.evaluate(() => window.api.requestAppSettings())
++  const input = (id: string) => page.locator(`input#${id}`)
++  const track = (id: string) =>
++    page.locator(`label[for="${id}"].ToggleSwitch__track`)
++
++  await expect(page.locator('.Sidebar')).toBeVisible()
++
++  // toggles whose stored setting is negative start on
++  const pages = {
++    '#/settings/general': [
++      'noTrayIcon',
++      'hideChangelogsOnStartup',
++      'disablePlaytimeSync'
++    ],
++    '#/settings/gamepad': ['disableController', 'disableGuideButton'],
++    '#/settings/runners': ['disableGOGPresence'],
++    '#/settings/advanced': [
++      'disableLogs',
++      'downloadNoHttps',
++      'hideWindowOnProtocolLaunch'
++    ],
++    '#/accessibility': [
++      'disableAnimations',
++      'disableSmoothScrolling',
++      'disableDialogBackdropClose'
++    ]
++  }
++  for (const [hash, ids] of Object.entries(pages)) {
++    await go(hash)
++    for (const id of ids) await expect(input(id)).toBeChecked()
++    const labels = await page
++      .locator('.ToggleSwitch input')
++      .evaluateAll((inputs) =>
++        inputs.map((element) => element.getAttribute('aria-label') ?? '')
++      )
++    expect(labels.length).toBeGreaterThan(0)
++    expect(labels.filter((label) => NEGATIVE.test(label))).toEqual([])
++  }
++
++  // switching off stores the negative setting, switching on clears it
++  await go('#/settings/advanced')
++  await track('disableLogs').click()
++  await expect(input('disableLogs')).not.toBeChecked()
++  await expect.poll(async () => (await settings()).disableLogs).toBe(true)
++  await track('disableLogs').click()
++  await expect(input('disableLogs')).toBeChecked()
++  await expect.poll(async () => (await settings()).disableLogs).toBe(false)
++
++  // dependent tray toggles follow the tray icon
++  await go('#/settings/general')
++  await track('noTrayIcon').click()
++  await expect(input('noTrayIcon')).not.toBeChecked()
++  await expect(input('exitToTray')).toBeDisabled()
++  await track('noTrayIcon').click()
++  await expect(input('exitToTray')).toBeEnabled()
++})
+diff --git a/public/locales/en/translation.json b/public/locales/en/translation.json
+index ad0f3087..c7d64eea 100644
+--- a/public/locales/en/translation.json
++++ b/public/locales/en/translation.json
+@@ -3,9 +3,9 @@
+         "actions_font_family_default": "Actions font family (default: {{fontFamily}})",
+         "all_tiles_in_color": "Show all game tiles in color",
+         "content_font_family_default": "Content font family (default: {{fontFamily}})",
+-        "disable_animations": "Disable UI animations",
+-        "disable_dialog_backdrop_close": "Disable closing dialogs by clicking outside",
+-        "disable_smooth_scrolling": "Disable smooth scrolling (requires restart)",
++        "enable_animations": "Enable UI animations",
++        "enable_dialog_backdrop_close": "Close dialogs by clicking outside",
++        "enable_smooth_scrolling": "Enable smooth scrolling (requires restart)",
+         "fonts": "Fonts",
+         "section": {
+             "appearance": "Appearance",
+@@ -20,7 +20,7 @@
+     "add_game": "Add game",
+     "adtraction-locked": {
+         "description": "It seems the track.adtraction.com domain was unable to load or is blocked. With adtraction, any purchase you make in the GOG store supports Heroic financially. Consider removing the block if you wish to contribute.",
+-        "dont-show-again": "Don't show this warning again",
++        "show-again": "Show this warning again",
+         "title": "Adtraction is blocked"
+     },
+     "amazon-login": {
+@@ -452,15 +452,15 @@
+             "featuresPlaceholder": "Any feature",
+             "genres": "Genres",
+             "genresPlaceholder": "Any genre",
+-            "hideDlcs": "Hide DLCs",
+-            "hideOwned": "Hide owned",
+             "pageSize": "Per page",
+             "platform": "Platform",
+             "platformAny": "Any platform",
+             "price": "Price",
+             "rating": "Rating",
+             "releaseYear": "Release year",
++            "showDlcs": "Show DLCs",
+             "showMature": "Show NSFW",
++            "showOwned": "Show owned",
+             "sort": "Sort by",
+             "wishlistOnly": "Wishlist only"
+         },
+@@ -584,7 +584,7 @@
+         "recovery": "Refreshing the library usually fixes it. Clearing the cache or resetting Heroic are the next steps if it does not."
+     },
+     "externalLink": {
+-        "dontAskAgain": "Don't ask again",
++        "askAgain": "Ask again next time",
+         "warning": "You are about to open an external link."
+     },
+     "favourites": "Favourites",
+@@ -662,15 +662,15 @@
+         },
+         "custom_themes_path": "Do not use CSS files from untrusted sources. When in doubt, ask for a review in our Discord channel.",
+         "custom_themes_wiki": "Check the Wiki for more details on adding custom themes. Click here.",
+-        "disable_logs": "Toggle this checkbox ON to disable most of the writes to log files (critical information is always logged). Make sure to turn OFF this setting before reporting any issue.",
+-        "disableNTSync": "NTSync is enabled automatically on kernels 6.14 and newer. Disabling it is only useful for troubleshooting regressions in specific games.",
+-        "disablePlaytimeSync": "Disables playtime synchronization with given store's servers (currently only GOG is supported)",
+-        "disableProtonFixes": "Use this when a Proton fix breaks the game. It only affects fixes applied by umu, not Proton itself.",
+         "dlssUpgrade": "Requires GE-Proton or Proton-CachyOS and an NVIDIA RTX GPU. Valve Proton ignores these variables.",
+         "download_proton_steam": "When enabled, GE-Proton will be downloaded directly to the Steam compatibility tools directory instead of the default Heroic path. It will use the Steam path set in the 'default Steam path' setting above.",
+         "dxfpslimit": "Sets a frame rate cap for DirectX games (9-12)",
+         "dxvk": "DXVK is a Vulkan-based translational layer for DirectX 9, 10 and 11 games. Enabling may improve compatibility. Might cause issues especially for older DirectX games.",
+         "dxvknvapi": "DXVK-NVAPI is an implementation of NVAPI built on top of DXVK and the linux native NVAPI, it allows for the usage of DLSS on Nvidia GPUs.",
++        "enableLogs": "Turn this OFF to stop most of the writes to log files (critical information is always logged). Make sure to turn this setting ON before reporting any issue.",
++        "enableNTSync": "NTSync is used automatically on kernels 6.14 and newer. Turning it off is only useful for troubleshooting regressions in specific games.",
++        "enablePlaytimeSync": "Synchronizes playtime with given store's servers (currently only GOG is supported)",
++        "enableProtonFixes": "Turn this off when a Proton fix breaks the game. It only affects fixes applied by umu, not Proton itself.",
+         "esync": "Esync is only relevant for Proton 10 and older patched Wine builds. It was removed from Proton 11 and is ignored by upstream Wine.",
+         "fsr4Upgrade": "Requires GE-Proton, Proton-CachyOS or umu-protonfixes. Valve Proton may already ship the updated DLL.",
+         "fsync": "Fsync is only used as a fallback when NTSync is unavailable, for example on kernels older than 6.14 or when /dev/ntsync is not available.",
+@@ -696,7 +696,6 @@
+         },
+         "general": "Sync with EGL if you have a working installation of the Epic Games Launcher elsewhere and want to import your games to avoid downloading them again.",
+         "hdrMode": "Auto lets the game and compositor negotiate HDR. Force is useful on compositors that do not report HDR headroom (for example KDE Plasma or Hyprland). Off disables HDR for games with washed-out or broken output.",
+-        "hide-window-on-protocol-launch": "Keeps the Heroic window hidden when a game is launched from an external shortcut, like the 'add to Steam' feature.",
+         "mangohud": "MangoHUD is an overlay that displays and monitors FPS, temperatures, CPU/GPU load and other system resources.",
+         "msync": "Msync aims to reduce wineserver overhead in CPU-intensive games. Enabling may improve performance on supported linux kernels.",
+         "nvapiMode": "Proton enables NVAPI by default. Turn it off if a game crashes or freezes on a non-NVIDIA GPU, or force it for games that do not enable DLSS automatically.",
+@@ -711,6 +710,7 @@
+             "part7": " to skip the launcher in some games, etc."
+         },
+         "preferSystemLibs": "Custom Wine versions (Wine-GE, Wine-Lutris) are shipped with their library dependencies. By enabling this option, these shipped libraries will be ignored and Wine will load system libraries instead. Warning! Issues may occur if dependencies are not met.",
++        "showWindowOnProtocolLaunch": "Turn off to keep the Heroic window hidden when a game is launched from an external shortcut, like the 'add to Steam' feature.",
+         "steam_path": {
+             "info": "This path lets Heroic determine what version of Proton Steam uses, for adding non-Steam games to Steam."
+         },
+@@ -1227,43 +1227,39 @@
+         "default-install-path": "Default installation path",
+         "default-steam-path": "Default Steam path",
+         "defaultWinePrefix": "Set folder for new Wine prefixes",
+-        "disable_controller": "Disable Heroic navigation using controller",
+-        "disable_gog_presence": "Disable GOG presence updates",
+-        "disable_guide_button": "Disable console mode shortcut",
+-        "disable_logs": "Disable logs",
+-        "disable-gog-presence": {
+-            "description": "Stop sharing which GOG game you are playing with your friends"
+-        },
+-        "disableController": {
+-            "description": "Stop Heroic from responding to gamepad input"
+-        },
+-        "disableGuideButton": {
+-            "description": "Stop the Guide/PS button from opening console mode. You can still enter it from the library."
+-        },
+-        "disableNTSync": "Disable NTSync (troubleshooting)",
+-        "disableNTSync-description": "Fall back to fsync/wineserver when a game hangs or stutters with NTSync",
+-        "disablePlaytimeSync": "Disable playtime synchronization",
+-        "disableProtonFixes": "Disable UMU game fixes",
+-        "disableProtonFixes-description": "Skip umu-protonfixes for this game",
+-        "disableUMU": "Disable umu",
+-        "disableUMU-description": "Launch Proton directly instead of going through the umu launcher",
+         "discordRPC": "Enable Discord rich presence",
+         "discordRPC-description": "Show the game you are playing on your Discord profile",
+         "dlssUpgrade": "Upgrade DLSS / Streamline",
+         "dlssUpgrade-description": "Use newer DLSS and Streamline DLLs, including multi-frame generation",
+-        "download-no-https": "Download games without HTTPS (useful for CDNs e.g. LanCache)",
+-        "download-no-https-description": "Skip HTTPS when fetching game files, useful with a local CDN cache",
+         "download-proton-steam": "Download GE-Proton to Steam directory",
++        "downloadHttps": "Download games over HTTPS",
++        "downloadHttps-description": "Turn off to fetch game files over HTTP, useful with a local CDN cache such as LanCache",
+         "dxfpslimit": "Limit DirectX games FPS",
+         "dxfpslimit-description": "Cap the frame rate of DirectX games to reduce heat and power draw",
+         "egs-sync": "Sync with installed Epic Games",
+         "enable-controller-in-console-mode": "Always enable controller in Console Mode",
+         "enableAffiliateLinks": "Enable affiliate links",
+         "enableAffiliateLinksDescription": "Store and deal links tell the shop that you came from Heroic. Purchases earn the project a commission at no extra cost.",
++        "enableController": "Enable Heroic navigation using controller",
++        "enableController-description": "Let Heroic respond to gamepad input",
+         "enableFSRHack": "Wine FSR 1 (fshack, X11 only)",
+         "enableFSRHack-description": "Legacy fullscreen upscaling for DirectX games (X11 only)",
++        "enableGameUpdates": "Enable game updates",
++        "enableGameUpdates-description": "Update this game when a new version is available",
++        "enableGOGPresence": "Enable GOG presence updates",
++        "enableGOGPresence-description": "Share which GOG game you are playing with your friends",
++        "enableGuideButton": "Enable console mode shortcut",
++        "enableGuideButton-description": "Let the Guide/PS button open console mode. You can always enter it from the library.",
++        "enableLogs": "Enable logs",
++        "enableNTSync": "Enable NTSync",
++        "enableNTSync-description": "Turn off to fall back to fsync/wineserver when a game hangs or stutters with NTSync",
++        "enablePlaytimeSync": "Enable playtime synchronization",
++        "enableProtonFixes": "Enable UMU game fixes",
++        "enableProtonFixes-description": "Apply umu-protonfixes to this game",
+         "enableShopIntegration": "Enable shop integration",
+         "enableShopIntegrationDescription": "Show the Deals page in the sidebar.",
++        "enableUMU": "Enable umu",
++        "enableUMU-description": "Launch Proton through the umu launcher instead of directly",
+         "eosOverlay": {
+             "cancelInstall": "Cancel",
+             "checkForUpdates": "Check for updates",
+@@ -1339,11 +1335,6 @@
+             "label": "HDR",
+             "off": "Off"
+         },
+-        "hide-window-on-protocol-launch": "Hide Heroic window when launching games from heroic:// links",
+-        "hideChangelogsOnStartup": "Don't show changelogs on startup",
+-        "hideChangelogsOnStartup-description": "Skip the release notes shown after Heroic updates",
+-        "ignoreGameUpdates": "Ignore game updates",
+-        "ignoreGameUpdates-description": "Never update this game, even when a new version is available",
+         "language": "Choose app language",
+         "legendary-api-timeout": "Epic API timeout (seconds)",
+         "legendary-api-timeout-description": "How long Legendary waits for Epic's servers before giving up. Increase it if loading your Epic library fails with a timeout error, which can happen with large libraries.",
+@@ -1426,7 +1417,6 @@
+         },
+         "msync": "Enable Msync",
+         "msync-description": "Speed up multi-threaded games using macOS synchronisation primitives",
+-        "no-tray-icon": "Hide system tray icon (requires restart)",
+         "nvapiMode": {
+             "auto": "Auto (recommended)",
+             "force": "Force",
+@@ -1471,9 +1461,13 @@
+             "label": "Allow using Valve Proton builds to run games",
+             "wine_selector_warning": "Valve versions of Proton are ignored by default, enable them in the advanced global settings"
+         },
++        "showChangelogsOnStartup": "Show changelogs on startup",
++        "showChangelogsOnStartup-description": "Show the release notes after Heroic updates",
+         "showfps": "Show FPS (DX9, 10 and 11)",
+         "showfps-description": "Draw a frame rate counter on top of the game",
+         "showMetalOverlay": "Show stats overlay",
++        "showTrayIcon": "Show system tray icon (requires restart)",
++        "showWindowOnProtocolLaunch": "Show Heroic window when launching games from heroic:// links",
+         "start-in-console-mode": "Start in console mode",
+         "start-in-console-mode-description": "Open Heroic in the big-picture interface built for controllers",
+         "start-in-tray": "Start minimized",
+diff --git a/src/frontend/components/UI/ExternalLinkDialog/index.tsx b/src/frontend/components/UI/ExternalLinkDialog/index.tsx
+index 4a814967..336ff29f 100644
+--- a/src/frontend/components/UI/ExternalLinkDialog/index.tsx
++++ b/src/frontend/components/UI/ExternalLinkDialog/index.tsx
+@@ -9,26 +9,26 @@ export const SHOW_EXTERNAL_LINK_DIALOG_STORAGE_KEY = 'show_external_link_dialog'
+ 
+ export default function ExternalLinkDialog() {
+   const { t } = useTranslation()
+-  const [showDialog, setShowDialog] = useState(false)
++  const [askAgain, setAskAgain] = useState(true)
+   const { externalLinkDialogOptions, handleExternalLinkDialog } =
+     useContext(ContextProvider)
+ 
+   function onClose() {
+-    setShowDialog(false)
++    setAskAgain(true)
+     handleExternalLinkDialog({ showDialog: false, linkCallback: undefined })
+   }
+ 
+   function onContinue() {
+-    onHideDialogChange()
++    storeAskAgain()
+     if (externalLinkDialogOptions.linkCallback !== undefined)
+       externalLinkDialogOptions.linkCallback()
+     onClose()
+   }
+ 
+-  function onHideDialogChange() {
++  function storeAskAgain() {
+     localStorage.setItem(
+       SHOW_EXTERNAL_LINK_DIALOG_STORAGE_KEY,
+-      showDialog ? 'false' : 'true'
++      askAgain ? 'true' : 'false'
+     )
+   }
+ 
+@@ -40,9 +40,9 @@ export default function ExternalLinkDialog() {
+         <br></br>
+         <ToggleSwitch
+           htmlId="externalLinkDialog"
+-          handleChange={() => setShowDialog(!showDialog)}
+-          value={showDialog}
+-          title={t('externalLink.dontAskAgain', "Don't ask again")}
++          handleChange={() => setAskAgain(!askAgain)}
++          value={askAgain}
++          title={t('externalLink.askAgain', 'Ask again next time')}
+         ></ToggleSwitch>
+       </ModalContent>
+       <ModalFooter>
+diff --git a/src/frontend/screens/Accessibility/index.tsx b/src/frontend/screens/Accessibility/index.tsx
+index 8b85baee..0846d335 100644
+--- a/src/frontend/screens/Accessibility/index.tsx
++++ b/src/frontend/screens/Accessibility/index.tsx
+@@ -200,33 +200,33 @@ const Accessibility = React.memo(function Accessibility() {
+           >
+             <ToggleSwitch
+               htmlId="disableAnimations"
+-              value={disableAnimations}
++              value={!disableAnimations}
+               handleChange={() => setDisableAnimations(!disableAnimations)}
+               title={t(
+-                'accessibility.disable_animations',
+-                'Disable UI animations'
++                'accessibility.enable_animations',
++                'Enable UI animations'
+               )}
+             />
+             <ToggleSwitch
+               htmlId="disableSmoothScrolling"
+-              value={smoothScrollingDisabled}
++              value={!smoothScrollingDisabled}
+               handleChange={() =>
+                 setSmoothScrollingDisabled(!smoothScrollingDisabled)
+               }
+               title={t(
+-                'accessibility.disable_smooth_scrolling',
+-                'Disable smooth scrolling (requires restart)'
++                'accessibility.enable_smooth_scrolling',
++                'Enable smooth scrolling (requires restart)'
+               )}
+             />
+             <ToggleSwitch
+               htmlId="disableDialogBackdropClose"
+-              value={disableDialogBackdropClose}
++              value={!disableDialogBackdropClose}
+               handleChange={() =>
+                 setDisableDialogBackdropClose(!disableDialogBackdropClose)
+               }
+               title={t(
+-                'accessibility.disable_dialog_backdrop_close',
+-                'Disable closing dialogs by clicking outside'
++                'accessibility.enable_dialog_backdrop_close',
++                'Close dialogs by clicking outside'
+               )}
+             />
+           </SettingsCard>
+diff --git a/src/frontend/screens/Discounts/components/DiscountFilters/index.tsx b/src/frontend/screens/Discounts/components/DiscountFilters/index.tsx
+index 21e135be..5a30c904 100644
+--- a/src/frontend/screens/Discounts/components/DiscountFilters/index.tsx
++++ b/src/frontend/screens/Discounts/components/DiscountFilters/index.tsx
+@@ -1,7 +1,7 @@
+ import { ReactNode } from 'react'
+ import { useTranslation } from 'react-i18next'
+ import { MenuItem } from '@mui/material'
+-import { Eye, EyeOff, Heart, Layers } from 'lucide-react'
++import { Eye, Heart, Layers } from 'lucide-react'
+ import SearchBar from 'frontend/components/UI/SearchBar'
+ import SelectField from 'frontend/components/UI/SelectField'
+ import MultiSelectField from 'frontend/components/UI/MultiSelectField'
+@@ -366,21 +366,21 @@ const DiscountFilters = ({
+                   {t('discounts.filters.wishlistOnly', 'Wishlist only')}
+                 </Chip>
+                 <Chip
+-                  active={hideOwned}
+-                  icon={<Icon glyph={EyeOff} size="md" />}
++                  active={!hideOwned}
++                  icon={<Icon glyph={Eye} size="md" />}
+                   onClick={() => onHideOwnedChange(!hideOwned)}
+                 >
+-                  {t('discounts.filters.hideOwned', 'Hide owned')}
++                  {t('discounts.filters.showOwned', 'Show owned')}
+                 </Chip>
+               </>
+             )}
+             {showGogOnlyFilters && (
+               <Chip
+-                active={hideDlcs}
++                active={!hideDlcs}
+                 icon={<Icon glyph={Layers} size="md" />}
+                 onClick={() => onHideDlcsChange(!hideDlcs)}
+               >
+-                {t('discounts.filters.hideDlcs', 'Hide DLCs')}
++                {t('discounts.filters.showDlcs', 'Show DLCs')}
+               </Chip>
+             )}
+             <Chip
+diff --git a/src/frontend/screens/Settings/components/DisableController.tsx b/src/frontend/screens/Settings/components/DisableController.tsx
+index 5d8f6212..5637b85c 100644
+--- a/src/frontend/screens/Settings/components/DisableController.tsx
++++ b/src/frontend/screens/Settings/components/DisableController.tsx
+@@ -18,15 +18,15 @@ const DisableController = () => {
+   return (
+     <ToggleSwitch
+       description={t(
+-        'setting.disableController.description',
+-        'Stop Heroic from responding to gamepad input'
++        'setting.enableController-description',
++        'Let Heroic respond to gamepad input'
+       )}
+       htmlId="disableController"
+-      value={disableController}
++      value={!disableController}
+       handleChange={() => setDisableController(!disableController)}
+       title={t(
+-        'setting.disable_controller',
+-        'Disable Heroic navigation using controller'
++        'setting.enableController',
++        'Enable Heroic navigation using controller'
+       )}
+     />
+   )
+diff --git a/src/frontend/screens/Settings/components/DisableGOGPresence.tsx b/src/frontend/screens/Settings/components/DisableGOGPresence.tsx
+index f355028d..fa7b772e 100644
+--- a/src/frontend/screens/Settings/components/DisableGOGPresence.tsx
++++ b/src/frontend/screens/Settings/components/DisableGOGPresence.tsx
+@@ -12,13 +12,13 @@ const DisableGOGPresence = () => {
+   return (
+     <ToggleSwitch
+       htmlId="disableGOGPresence"
+-      value={disableGOGPresence}
++      value={!disableGOGPresence}
+       handleChange={() => setDisableGOGPresence(!disableGOGPresence)}
+       description={t(
+-        'setting.disable-gog-presence.description',
+-        'Stop sharing which GOG game you are playing with your friends'
++        'setting.enableGOGPresence-description',
++        'Share which GOG game you are playing with your friends'
+       )}
+-      title={t('setting.disable_gog_presence', 'Disable GOG presence updates')}
++      title={t('setting.enableGOGPresence', 'Enable GOG presence updates')}
+     />
+   )
+ }
+diff --git a/src/frontend/screens/Settings/components/DisableGuideButton.tsx b/src/frontend/screens/Settings/components/DisableGuideButton.tsx
+index e2efd3a3..d5973176 100644
+--- a/src/frontend/screens/Settings/components/DisableGuideButton.tsx
++++ b/src/frontend/screens/Settings/components/DisableGuideButton.tsx
+@@ -13,16 +13,16 @@ const DisableGuideButton = () => {
+   return (
+     <ToggleSwitch
+       description={t(
+-        'setting.disableGuideButton.description',
+-        'Stop the Guide/PS button from opening console mode. You can still enter it from the library.'
++        'setting.enableGuideButton-description',
++        'Let the Guide/PS button open console mode. You can always enter it from the library.'
+       )}
+       htmlId="disableGuideButton"
+-      value={disableGuideButton}
++      value={!disableGuideButton}
+       handleChange={() => {
+         setDisableGuideButton(!disableGuideButton)
+         updateGamepadActions()
+       }}
+-      title={t('setting.disable_guide_button', 'Disable console mode shortcut')}
++      title={t('setting.enableGuideButton', 'Enable console mode shortcut')}
+     />
+   )
+ }
+diff --git a/src/frontend/screens/Settings/components/DisableLogs.tsx b/src/frontend/screens/Settings/components/DisableLogs.tsx
+index 1cd1d228..7e2c46c5 100644
+--- a/src/frontend/screens/Settings/components/DisableLogs.tsx
++++ b/src/frontend/screens/Settings/components/DisableLogs.tsx
+@@ -9,13 +9,13 @@ const DisableLogs = () => {
+   return (
+     <ToggleSwitch
+       info={t(
+-        'help.disable_logs',
+-        'Toggle this checkbox ON to disable most of the writes to log files (critical information is always logged). Make sure to turn OFF this setting before reporting any issue.'
++        'help.enableLogs',
++        'Turn this OFF to stop most of the writes to log files (critical information is always logged). Make sure to turn this setting ON before reporting any issue.'
+       )}
+       htmlId="disableLogs"
+-      value={disableLogs}
++      value={!disableLogs}
+       handleChange={() => setDisableLogs(!disableLogs)}
+-      title={t('setting.disable_logs', 'Disable logs')}
++      title={t('setting.enableLogs', 'Enable logs')}
+     />
+   )
+ }
+diff --git a/src/frontend/screens/Settings/components/DisableNTSync.tsx b/src/frontend/screens/Settings/components/DisableNTSync.tsx
+index 3687fa1f..c8cac93c 100644
+--- a/src/frontend/screens/Settings/components/DisableNTSync.tsx
++++ b/src/frontend/screens/Settings/components/DisableNTSync.tsx
+@@ -19,16 +19,16 @@ const DisableNTSync = () => {
+   return (
+     <ToggleSwitch
+       htmlId="disableNTSync"
+-      value={disableNTSync}
++      value={!disableNTSync}
+       handleChange={() => setDisableNTSync(!disableNTSync)}
+-      title={t('setting.disableNTSync', 'Disable NTSync (troubleshooting)')}
++      title={t('setting.enableNTSync', 'Enable NTSync')}
+       description={t(
+-        'setting.disableNTSync-description',
+-        'Fall back to fsync/wineserver when a game hangs or stutters with NTSync'
++        'setting.enableNTSync-description',
++        'Turn off to fall back to fsync/wineserver when a game hangs or stutters with NTSync'
+       )}
+       info={t(
+-        'help.disableNTSync',
+-        'NTSync is enabled automatically on kernels 6.14 and newer. Disabling it is only useful for troubleshooting regressions in specific games.'
++        'help.enableNTSync',
++        'NTSync is used automatically on kernels 6.14 and newer. Turning it off is only useful for troubleshooting regressions in specific games.'
+       )}
+     />
+   )
+diff --git a/src/frontend/screens/Settings/components/DisableUMU.tsx b/src/frontend/screens/Settings/components/DisableUMU.tsx
+index c6c37aeb..15142504 100644
+--- a/src/frontend/screens/Settings/components/DisableUMU.tsx
++++ b/src/frontend/screens/Settings/components/DisableUMU.tsx
+@@ -21,13 +21,13 @@ const DisableUMU = () => {
+   return (
+     <ToggleSwitch
+       description={t(
+-        'setting.disableUMU-description',
+-        'Launch Proton directly instead of going through the umu launcher'
++        'setting.enableUMU-description',
++        'Launch Proton through the umu launcher instead of directly'
+       )}
+       htmlId="disableUMU"
+-      value={disableUMU}
++      value={!disableUMU}
+       handleChange={() => setDisableUMU(!disableUMU)}
+-      title={t('setting.disableUMU', 'Disable umu')}
++      title={t('setting.enableUMU', 'Enable umu')}
+     />
+   )
+ }
+diff --git a/src/frontend/screens/Settings/components/DownloadNoHTTPS.tsx b/src/frontend/screens/Settings/components/DownloadNoHTTPS.tsx
+index f111063a..b725c46c 100644
+--- a/src/frontend/screens/Settings/components/DownloadNoHTTPS.tsx
++++ b/src/frontend/screens/Settings/components/DownloadNoHTTPS.tsx
+@@ -12,16 +12,13 @@ const DownloadNoHTTPS = () => {
+   return (
+     <ToggleSwitch
+       htmlId="downloadNoHttps"
+-      value={downloadNoHttps}
++      value={!downloadNoHttps}
+       handleChange={() => setDownloadNoHttps(!downloadNoHttps)}
+       description={t(
+-        'setting.download-no-https-description',
+-        'Skip HTTPS when fetching game files, useful with a local CDN cache'
+-      )}
+-      title={t(
+-        'setting.download-no-https',
+-        'Download games without HTTPS (useful for CDNs e.g. LanCache)'
++        'setting.downloadHttps-description',
++        'Turn off to fetch game files over HTTP, useful with a local CDN cache such as LanCache'
+       )}
++      title={t('setting.downloadHttps', 'Download games over HTTPS')}
+     />
+   )
+ }
+diff --git a/src/frontend/screens/Settings/components/HideChangelogOnStartup.tsx b/src/frontend/screens/Settings/components/HideChangelogOnStartup.tsx
+index 7a2e8d7c..75362d57 100644
+--- a/src/frontend/screens/Settings/components/HideChangelogOnStartup.tsx
++++ b/src/frontend/screens/Settings/components/HideChangelogOnStartup.tsx
+@@ -18,16 +18,13 @@ const HideChangelogOnStartup = () => {
+   return (
+     <ToggleSwitch
+       description={t(
+-        'setting.hideChangelogsOnStartup-description',
+-        'Skip the release notes shown after Heroic updates'
++        'setting.showChangelogsOnStartup-description',
++        'Show the release notes after Heroic updates'
+       )}
+       htmlId="hideChangelogsOnStartup"
+-      value={hideChangelogsOnStartupSetting}
++      value={!hideChangelogsOnStartupSetting}
+       handleChange={handleChange}
+-      title={t(
+-        'setting.hideChangelogsOnStartup',
+-        "Don't show changelogs on startup"
+-      )}
++      title={t('setting.showChangelogsOnStartup', 'Show changelogs on startup')}
+     />
+   )
+ }
+diff --git a/src/frontend/screens/Settings/components/HideWindowOnProtocolLaunch.tsx b/src/frontend/screens/Settings/components/HideWindowOnProtocolLaunch.tsx
+index 40578a00..003e49d2 100644
+--- a/src/frontend/screens/Settings/components/HideWindowOnProtocolLaunch.tsx
++++ b/src/frontend/screens/Settings/components/HideWindowOnProtocolLaunch.tsx
+@@ -10,17 +10,17 @@ const HideWindowOnProtocolLaunch = () => {
+   return (
+     <ToggleSwitch
+       info={t(
+-        'help.hide-window-on-protocol-launch',
+-        "Keeps the Heroic window hidden when a game is launched from an external shortcut, like the 'add to Steam' feature."
++        'help.showWindowOnProtocolLaunch',
++        "Turn off to keep the Heroic window hidden when a game is launched from an external shortcut, like the 'add to Steam' feature."
+       )}
+       htmlId="hideWindowOnProtocolLaunch"
+-      value={hideWindowOnProtocolLaunch}
++      value={!hideWindowOnProtocolLaunch}
+       handleChange={() =>
+         setHideWindowOnProtocolLaunch(!hideWindowOnProtocolLaunch)
+       }
+       title={t(
+-        'setting.hide-window-on-protocol-launch',
+-        'Hide Heroic window when launching games from heroic:// links'
++        'setting.showWindowOnProtocolLaunch',
++        'Show Heroic window when launching games from heroic:// links'
+       )}
+     />
+   )
+diff --git a/src/frontend/screens/Settings/components/IgnoreGameUpdates.tsx b/src/frontend/screens/Settings/components/IgnoreGameUpdates.tsx
+index 52b56008..5e2edf1a 100644
+--- a/src/frontend/screens/Settings/components/IgnoreGameUpdates.tsx
++++ b/src/frontend/screens/Settings/components/IgnoreGameUpdates.tsx
+@@ -20,13 +20,13 @@ const IgnoreGameUpdates = () => {
+   return (
+     <ToggleSwitch
+       description={t(
+-        'setting.ignoreGameUpdates-description',
+-        'Never update this game, even when a new version is available'
++        'setting.enableGameUpdates-description',
++        'Update this game when a new version is available'
+       )}
+       htmlId="ignoreGameUpdates"
+-      value={ignoreGameUpdates}
++      value={!ignoreGameUpdates}
+       handleChange={() => setIgnoreGameUpdates(!ignoreGameUpdates)}
+-      title={t('setting.ignoreGameUpdates', 'Ignore game updates')}
++      title={t('setting.enableGameUpdates', 'Enable game updates')}
+     />
+   )
+ }
+diff --git a/src/frontend/screens/Settings/components/PlaytimeSync.tsx b/src/frontend/screens/Settings/components/PlaytimeSync.tsx
+index c4b56969..8c1a5da5 100644
+--- a/src/frontend/screens/Settings/components/PlaytimeSync.tsx
++++ b/src/frontend/screens/Settings/components/PlaytimeSync.tsx
+@@ -19,20 +19,17 @@ const PlaytimeSync = () => {
+   return (
+     <ToggleSwitch
+       info={t(
+-        'help.disablePlaytimeSync',
+-        "Disables playtime synchronization with given store's servers (currently only GOG is supported)"
++        'help.enablePlaytimeSync',
++        "Synchronizes playtime with given store's servers (currently only GOG is supported)"
+       )}
+       description={t(
+         'setting.playtimeSync.description',
+         'Keep your recorded playtime in sync with the store'
+       )}
+       htmlId="disablePlaytimeSync"
+-      value={disablePlaytimeSync}
++      value={!disablePlaytimeSync}
+       handleChange={() => setDisablePlaytimeSync(!disablePlaytimeSync)}
+-      title={t(
+-        'setting.disablePlaytimeSync',
+-        'Disable playtime synchronization'
+-      )}
++      title={t('setting.enablePlaytimeSync', 'Enable playtime synchronization')}
+     />
+   )
+ }
+diff --git a/src/frontend/screens/Settings/components/TraySettings.tsx b/src/frontend/screens/Settings/components/TraySettings.tsx
+index 3721dee7..42ec29dd 100644
+--- a/src/frontend/screens/Settings/components/TraySettings.tsx
++++ b/src/frontend/screens/Settings/components/TraySettings.tsx
+@@ -11,20 +11,20 @@ const TraySettings = () => {
+   return (
+     <>
+       <ToggleSwitch
+-        description={t(
+-          'setting.exit-to-tray-description',
+-          'Keep Heroic running in the system tray instead of quitting'
+-        )}
+         htmlId="noTrayIcon"
+-        value={noTrayIcon}
++        value={!noTrayIcon}
+         handleChange={() => setNoTrayIcon(!noTrayIcon)}
+         title={t(
+-          'setting.no-tray-icon',
+-          'Hide system tray icon (requires restart)'
++          'setting.showTrayIcon',
++          'Show system tray icon (requires restart)'
+         )}
+       />
+ 
+       <ToggleSwitch
++        description={t(
++          'setting.exit-to-tray-description',
++          'Keep Heroic running in the system tray instead of quitting'
++        )}
+         htmlId="exitToTray"
+         value={exitToTray && !noTrayIcon}
+         handleChange={() => setExitToTray(!exitToTray)}
+diff --git a/src/frontend/screens/Settings/components/UmuOptions.tsx b/src/frontend/screens/Settings/components/UmuOptions.tsx
+index e9b2d61e..aa20eb1f 100644
+--- a/src/frontend/screens/Settings/components/UmuOptions.tsx
++++ b/src/frontend/screens/Settings/components/UmuOptions.tsx
+@@ -37,16 +37,16 @@ const UmuOptions = () => {
+       />
+       <ToggleSwitch
+         htmlId="disableProtonFixes"
+-        value={disableProtonFixes}
++        value={!disableProtonFixes}
+         handleChange={() => setDisableProtonFixes(!disableProtonFixes)}
+-        title={t('setting.disableProtonFixes', 'Disable UMU game fixes')}
++        title={t('setting.enableProtonFixes', 'Enable UMU game fixes')}
+         description={t(
+-          'setting.disableProtonFixes-description',
+-          'Skip umu-protonfixes for this game'
++          'setting.enableProtonFixes-description',
++          'Apply umu-protonfixes to this game'
+         )}
+         info={t(
+-          'help.disableProtonFixes',
+-          'Use this when a Proton fix breaks the game. It only affects fixes applied by umu, not Proton itself.'
++          'help.enableProtonFixes',
++          'Turn this off when a Proton fix breaks the game. It only affects fixes applied by umu, not Proton itself.'
+         )}
+       />
+     </>
+diff --git a/src/frontend/screens/Settings/search/advanced.ts b/src/frontend/screens/Settings/search/advanced.ts
+index 7264632a..14e61b35 100644
+--- a/src/frontend/screens/Settings/search/advanced.ts
++++ b/src/frontend/screens/Settings/search/advanced.ts
+@@ -11,13 +11,13 @@ export const advancedSearchEntries: SettingsSearchEntry[] = [
+     id: 'downloadNoHttps',
+     tab: 'advanced',
+     sectionKey: 'settings.section.behaviour',
+-    titleKey: 'setting.download-no-https'
++    titleKey: 'setting.downloadHttps'
+   },
+   {
+     id: 'disableLogs',
+     tab: 'advanced',
+     sectionKey: 'settings.section.behaviour',
+-    titleKey: 'setting.disable_logs'
++    titleKey: 'setting.enableLogs'
+   },
+   {
+     id: 'enableShopIntegration',
+@@ -42,7 +42,7 @@ export const advancedSearchEntries: SettingsSearchEntry[] = [
+     id: 'hideWindowOnProtocolLaunch',
+     tab: 'advanced',
+     sectionKey: 'settings.section.behaviour',
+-    titleKey: 'setting.hide-window-on-protocol-launch'
++    titleKey: 'setting.showWindowOnProtocolLaunch'
+   },
+   {
+     id: 'enableHelp',
+diff --git a/src/frontend/screens/Settings/search/gamepad.ts b/src/frontend/screens/Settings/search/gamepad.ts
+index ee659c34..094ddd2d 100644
+--- a/src/frontend/screens/Settings/search/gamepad.ts
++++ b/src/frontend/screens/Settings/search/gamepad.ts
+@@ -5,7 +5,7 @@ export const gamepadSearchEntries: SettingsSearchEntry[] = [
+     id: 'disableController',
+     tab: 'gamepad',
+     sectionKey: 'settings.section.controller',
+-    titleKey: 'setting.disable_controller'
++    titleKey: 'setting.enableController'
+   },
+   {
+     id: 'gamepadDeadzone',
+@@ -17,7 +17,7 @@ export const gamepadSearchEntries: SettingsSearchEntry[] = [
+     id: 'disableGuideButton',
+     tab: 'gamepad',
+     sectionKey: 'settings.section.controller',
+-    titleKey: 'setting.disable_guide_button'
++    titleKey: 'setting.enableGuideButton'
+   },
+   {
+     id: 'gamePadDelayRepeat',
+diff --git a/src/frontend/screens/Settings/search/general.ts b/src/frontend/screens/Settings/search/general.ts
+index 080295dc..c3d01b5c 100644
+--- a/src/frontend/screens/Settings/search/general.ts
++++ b/src/frontend/screens/Settings/search/general.ts
+@@ -83,7 +83,7 @@ export const generalSearchEntries: SettingsSearchEntry[] = [
+     id: 'disablePlaytimeSync',
+     tab: 'general',
+     sectionKey: 'settings.section.gameplay',
+-    titleKey: 'setting.disablePlaytimeSync'
++    titleKey: 'setting.enablePlaytimeSync'
+   },
+   {
+     id: 'shortcutsToDesktop',
+@@ -116,7 +116,7 @@ export const generalSearchEntries: SettingsSearchEntry[] = [
+     id: 'noTrayIcon',
+     tab: 'general',
+     sectionKey: 'settings.section.system',
+-    titleKey: 'setting.no-tray-icon'
++    titleKey: 'setting.showTrayIcon'
+   },
+   {
+     id: 'exitToTray',
+@@ -146,7 +146,7 @@ export const generalSearchEntries: SettingsSearchEntry[] = [
+     id: 'hideChangelogsOnStartup',
+     tab: 'general',
+     sectionKey: 'settings.section.system',
+-    titleKey: 'setting.hideChangelogsOnStartup'
++    titleKey: 'setting.showChangelogsOnStartup'
+   },
+   {
+     id: 'discordRPC',
+diff --git a/src/frontend/screens/Settings/search/runners.ts b/src/frontend/screens/Settings/search/runners.ts
+index 8c62db89..fd8926cd 100644
+--- a/src/frontend/screens/Settings/search/runners.ts
++++ b/src/frontend/screens/Settings/search/runners.ts
+@@ -37,7 +37,7 @@ export const runnersSearchEntries: SettingsSearchEntry[] = [
+     id: 'disableGOGPresence',
+     tab: 'runners',
+     sectionKey: 'settings.section.gog',
+-    titleKey: 'setting.disable_gog_presence'
++    titleKey: 'setting.enableGOGPresence'
+   },
+   {
+     id: 'setting-alt-nile',
+diff --git a/src/frontend/screens/WebView/index.tsx b/src/frontend/screens/WebView/index.tsx
+index c92fb495..1aee8edb 100644
+--- a/src/frontend/screens/WebView/index.tsx
++++ b/src/frontend/screens/WebView/index.tsx
+@@ -860,13 +860,13 @@ export default function WebView() {
+             </p>
+             <ToggleSwitch
+               htmlId="dont-show-adtraction-warning-checkbox"
+-              value={dontShowAdtractionWarning}
++              value={!dontShowAdtractionWarning}
+               handleChange={(e) =>
+-                setDontShowAdtractionWarning(e.target.checked)
++                setDontShowAdtractionWarning(!e.target.checked)
+               }
+               title={t(
+-                'adtraction-locked.dont-show-again',
+-                "Don't show this warning again"
++                'adtraction-locked.show-again',
++                'Show this warning again'
+               )}
+             />
+           </ModalContent>
+-- 
+2.56.1
+

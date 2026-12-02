@@ -1,0 +1,1226 @@
+From 35720c0a923b4a8c5c0c240f0068b58464222a61 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Felix=20F=C3=B6rtsch?= <mail@felixfoertsch.de>
+Date: Sun, 29 Nov 2026 09:33:28 +0100
+Subject: [PATCH] feat: Make shop integration opt-in, remove promotional links
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Add an Enable shop integration setting, off by default, that gates the Deals page, and an Enable affiliate links setting, shown only with the shop integration and off by default. Affiliate links now follow that setting for GOG, Green Man Gaming and Humble, including GOG game page store links and the HowLongToBeat lookup, which always used GOG's affiliate host. Remove the Stores page affiliate notice, the GOG store consent prompt and the Discord and Support us sidebar items. The sidebar documentation link stays.
+---
+ e2e/gog_affiliate_consent.spec.ts             | 177 ------------------
+ e2e/shop_integration.spec.ts                  |  72 +++++++
+ public/locales/en/translation.json            |  25 +--
+ src/backend/config.ts                         |   2 +-
+ src/backend/storeManagers/gog/games.ts        |   9 +-
+ src/common/__tests__/affiliateLinks.test.ts   |  45 +++++
+ src/common/types.ts                           |   2 +-
+ .../Sidebar/components/SidebarItem/index.css  |   4 -
+ .../Sidebar/components/SidebarLinks/index.tsx |  71 +------
+ .../UI/Sidebar/components/SidebarTour.tsx     |   6 +-
+ src/frontend/screens/Discounts/helpers.ts     |  23 ++-
+ src/frontend/screens/Discounts/index.tsx      |  16 +-
+ src/frontend/screens/Login/index.tsx          |  62 +-----
+ .../Settings/components/DisableDiscounts.tsx  |  31 ---
+ ...Affiliate.tsx => EnableAffiliateLinks.tsx} |  22 ++-
+ .../components/EnableShopIntegration.tsx      |  35 ++++
+ .../screens/Settings/components/index.ts      |   4 +-
+ .../screens/Settings/search/advanced.ts       |   9 +-
+ .../sections/AdvancedSettings/index.tsx       |   8 +-
+ src/frontend/screens/WebView/index.tsx        |  77 ++------
+ src/frontend/state/ContextProvider.tsx        |   4 +-
+ src/frontend/state/GlobalState.tsx            |  14 +-
+ src/frontend/types.ts                         |   4 +-
+ 23 files changed, 246 insertions(+), 476 deletions(-)
+ delete mode 100644 e2e/gog_affiliate_consent.spec.ts
+ create mode 100644 e2e/shop_integration.spec.ts
+ create mode 100644 src/common/__tests__/affiliateLinks.test.ts
+ delete mode 100644 src/frontend/screens/Settings/components/DisableDiscounts.tsx
+ rename src/frontend/screens/Settings/components/{DisableGOGAffiliate.tsx => EnableAffiliateLinks.tsx} (52%)
+ create mode 100644 src/frontend/screens/Settings/components/EnableShopIntegration.tsx
+
+diff --git a/e2e/gog_affiliate_consent.spec.ts b/e2e/gog_affiliate_consent.spec.ts
+deleted file mode 100644
+index bf6ca422..00000000
+--- a/e2e/gog_affiliate_consent.spec.ts
++++ /dev/null
+@@ -1,177 +0,0 @@
+-import { expect } from '@playwright/test'
+-import { electronTest } from './helpers'
+-
+-electronTest('GOG affiliate links require consent', async (_app, page) => {
+-  await expect(page.locator('.Sidebar')).toBeVisible()
+-  await page.evaluate(async () => {
+-    localStorage.removeItem('gog-affiliate-prompt-shown')
+-    sessionStorage.setItem('last-url-gog', 'https://af.gog.com?as=1838482841')
+-    window.api.setSetting({
+-      appName: 'default',
+-      key: 'disableGOGAffiliate' as 'enableGOGAffiliate',
+-      value: false
+-    })
+-    await window.api.requestAppSettings()
+-    window.api.storeDelete('configStore', 'settings.enableGOGAffiliate')
+-  })
+-  await page.reload()
+-  await expect(page.locator('.Sidebar')).toBeVisible()
+-  expect(
+-    (await page.evaluate(() => window.api.requestAppSettings()))
+-      .disableDiscounts
+-  ).toBe(false)
+-  await page.evaluate(() => {
+-    window.location.hash = '#/store/gog'
+-  })
+-
+-  const prompt = page.getByRole('dialog').filter({
+-    hasText: 'Support Heroic with your GOG purchases'
+-  })
+-  await expect(prompt).toBeVisible()
+-  await expect(prompt.getByLabel('Use GOG affiliate links')).not.toBeChecked()
+-  await expect(page.locator('webview')).toHaveAttribute(
+-    'src',
+-    'https://www.gog.com'
+-  )
+-  await prompt.getByRole('button', { name: 'close' }).click()
+-  await expect(prompt).not.toBeVisible()
+-  expect(
+-    (await page.evaluate(() => window.api.requestAppSettings()))
+-      .enableGOGAffiliate
+-  ).toBe(false)
+-
+-  await page.evaluate(() => {
+-    window.location.hash = '#/'
+-  })
+-  await expect(page.locator('webview')).not.toBeAttached()
+-  await page.evaluate(() => {
+-    sessionStorage.setItem(
+-      'last-url-gog',
+-      'https://www.gog.com/en/?utm_source=adtraction'
+-    )
+-    window.location.hash = '#/store/gog'
+-  })
+-  await expect(page.locator('webview')).toHaveAttribute(
+-    'src',
+-    'https://www.gog.com'
+-  )
+-  await expect(prompt).not.toBeVisible()
+-})
+-
+-electronTest('GOG affiliate consent can be enabled', async (app, page) => {
+-  await app.evaluate(({ session }) => {
+-    session
+-      .fromPartition('persist:gog')
+-      .webRequest.onBeforeRequest({ urls: ['*://*.gog.com/*'] }, (_, done) =>
+-        done({ cancel: true })
+-      )
+-  })
+-  await expect(page.locator('.Sidebar')).toBeVisible()
+-  await page.evaluate(async () => {
+-    localStorage.removeItem('gog-affiliate-prompt-shown')
+-    window.api.setSetting({
+-      appName: 'default',
+-      key: 'enableGOGAffiliate',
+-      value: false
+-    })
+-    await window.api.requestAppSettings()
+-  })
+-  await page.reload()
+-  await expect(page.locator('.Sidebar')).toBeVisible()
+-  await page.evaluate(() => {
+-    window.location.hash = '#/store/gog'
+-  })
+-  const prompt = page.getByRole('dialog').filter({
+-    hasText: 'Support Heroic with your GOG purchases'
+-  })
+-  await expect(prompt).toBeVisible()
+-  await page.locator('webview').evaluate(async (element) => {
+-    const webview = element as Electron.WebviewTag
+-    await webview.loadURL('data:text/html,first')
+-    await webview.loadURL('data:text/html,second')
+-  })
+-  await expect
+-    .poll(() =>
+-      page
+-        .locator('webview')
+-        .evaluate((element) => (element as Electron.WebviewTag).canGoBack())
+-    )
+-    .toBe(true)
+-  await page.locator('webview').evaluate((element) => {
+-    element.setAttribute('data-old-webview', 'true')
+-  })
+-  await prompt.locator('label.ToggleSwitch__track').click()
+-  await expect(prompt.getByLabel('Use GOG affiliate links')).toBeChecked()
+-  await expect(page.locator('webview[data-old-webview]')).not.toBeAttached()
+-  await expect(page.locator('webview')).toHaveAttribute(
+-    'src',
+-    /^(https:\/\/af\.gog\.com|https:\/\/www\.gog\.com\/.*utm_source=adtraction)/
+-  )
+-  await expect
+-    .poll(() =>
+-      page
+-        .locator('webview')
+-        .evaluate((element) => (element as Electron.WebviewTag).canGoBack())
+-    )
+-    .toBe(false)
+-  await expect
+-    .poll(
+-      async () =>
+-        (await page.evaluate(() => window.api.requestAppSettings()))
+-          .enableGOGAffiliate
+-    )
+-    .toBe(true)
+-  await prompt.locator('label.ToggleSwitch__track').click()
+-  await expect(prompt.getByLabel('Use GOG affiliate links')).not.toBeChecked()
+-  await expect(page.locator('webview')).toHaveAttribute(
+-    'src',
+-    /^https:\/\/www\.gog\.com\/?$/
+-  )
+-  await expect
+-    .poll(
+-      async () =>
+-        (await page.evaluate(() => window.api.requestAppSettings()))
+-          .enableGOGAffiliate
+-    )
+-    .toBe(false)
+-  await prompt.locator('label.ToggleSwitch__track').click()
+-  await expect(prompt.getByLabel('Use GOG affiliate links')).toBeChecked()
+-  await expect(prompt).toBeVisible()
+-  await prompt.getByRole('button', { name: 'close' }).click()
+-  await expect(prompt).not.toBeVisible()
+-
+-  await page.evaluate(() => {
+-    window.location.hash = '#/settings/advanced'
+-  })
+-  const disabled = page.getByLabel('Disable GOG affiliate link')
+-  await expect(disabled).not.toBeChecked()
+-  await page
+-    .locator('label[for="disableGOGAffiliate"].ToggleSwitch__track')
+-    .click()
+-  await expect(disabled).toBeChecked()
+-  await expect
+-    .poll(
+-      async () =>
+-        (await page.evaluate(() => window.api.requestAppSettings()))
+-          .enableGOGAffiliate
+-    )
+-    .toBe(false)
+-
+-  await page.evaluate(() => {
+-    sessionStorage.setItem('last-url-gog', 'https://www.gog.com/en/game')
+-  })
+-  await page
+-    .locator('label[for="disableGOGAffiliate"].ToggleSwitch__track')
+-    .click()
+-  await expect(disabled).not.toBeChecked()
+-  expect(
+-    await page.evaluate(() => sessionStorage.getItem('last-url-gog'))
+-  ).toBeNull()
+-  await page.evaluate(() => {
+-    window.location.hash = '#/store/gog'
+-  })
+-  await expect(page.locator('webview')).toHaveAttribute(
+-    'src',
+-    /^(https:\/\/af\.gog\.com|https:\/\/www\.gog\.com\/.*utm_source=adtraction)/
+-  )
+-})
+diff --git a/e2e/shop_integration.spec.ts b/e2e/shop_integration.spec.ts
+new file mode 100644
+index 00000000..b39a8882
+--- /dev/null
++++ b/e2e/shop_integration.spec.ts
+@@ -0,0 +1,72 @@
++import { expect } from '@playwright/test'
++import { electronTest } from './helpers'
++
++electronTest('Shop integration is opt-in', async (app, page) => {
++  await app.evaluate(({ session }) => {
++    session
++      .fromPartition('persist:gog')
++      .webRequest.onBeforeRequest({ urls: ['*://*.gog.com/*'] }, (_, done) =>
++        done({ cancel: true })
++      )
++  })
++  const deals = page.locator('[data-tour="sidebar-discounts"]')
++  const toggle = (id: string) =>
++    page.locator(`label[for="${id}"].ToggleSwitch__track`)
++  const settings = () => page.evaluate(() => window.api.requestAppSettings())
++  const go = (hash: string) =>
++    page.evaluate((target) => {
++      window.location.hash = target
++    }, hash)
++  const src = () => page.locator('webview').getAttribute('src')
++  const gogPage = `#/store-page?store-url=${encodeURIComponent('https://www.gog.com/en/game/example')}`
++  const oldGogPage = `#/store-page?store-url=${encodeURIComponent('https://af.gog.com/en/game/example?as=1838482841')}`
++
++  await expect(page.locator('.Sidebar')).toBeVisible()
++  expect((await settings()).enableShopIntegration).toBe(false)
++  expect((await settings()).enableGOGAffiliate).toBe(false)
++  await expect(deals).not.toBeAttached()
++
++  // no consent prompt and no affiliate links
++  await go('#/store/gog')
++  await expect(page.locator('webview')).toHaveAttribute(
++    'src',
++    /^https:\/\/www\.gog\.com\/?$/
++  )
++  await expect(page.getByLabel('Use GOG affiliate links')).not.toBeAttached()
++  await go('#/')
++  await go(oldGogPage)
++  await expect.poll(src).toBe('https://www.gog.com/en/game/example')
++
++  await go('#/settings/advanced')
++  await expect(toggle('enableAffiliateLinks')).not.toBeAttached()
++  await toggle('enableShopIntegration').click()
++  await expect(deals).toBeVisible()
++  await expect(page.getByLabel('Enable affiliate links')).not.toBeChecked()
++  await expect
++    .poll(async () => (await settings()).enableShopIntegration)
++    .toBe(true)
++
++  await toggle('enableAffiliateLinks').click()
++  await expect(page.getByLabel('Enable affiliate links')).toBeChecked()
++  await expect
++    .poll(async () => (await settings()).enableGOGAffiliate)
++    .toBe(true)
++  await go(gogPage)
++  await expect
++    .poll(src)
++    .toBe('https://af.gog.com/en/game/example?as=1838482841')
++
++  // turning the shop integration off also turns affiliate links off
++  await go('#/settings/advanced')
++  await page.evaluate(() => {
++    sessionStorage.setItem('last-url-gog', 'https://af.gog.com?as=1838482841')
++  })
++  await toggle('enableShopIntegration').click()
++  await expect(deals).not.toBeAttached()
++  await expect(toggle('enableAffiliateLinks')).not.toBeAttached()
++  expect(
++    await page.evaluate(() => sessionStorage.getItem('last-url-gog'))
++  ).toBeNull()
++  await go(gogPage)
++  await expect.poll(src).toBe('https://www.gog.com/en/game/example')
++})
+diff --git a/public/locales/en/translation.json b/public/locales/en/translation.json
+index afd5c47a..fcb84331 100644
+--- a/public/locales/en/translation.json
++++ b/public/locales/en/translation.json
+@@ -23,13 +23,6 @@
+         "dont-show-again": "Don't show this warning again",
+         "title": "Adtraction is blocked"
+     },
+-    "affiliate": {
+-        "gogPrompt": {
+-            "description": "Heroic can use GOG affiliate links when you visit the GOG store. If you buy something after clicking through from Heroic, GOG shares a small commission with us — at no extra cost to you. We don't see or track which games you buy, or anything else about your purchases: GOG only knows that someone came from Heroic. This is off by default, and you can change it whenever you like in Heroic's advanced settings.",
+-            "title": "Support Heroic with your GOG purchases",
+-            "toggle": "Use GOG affiliate links"
+-        }
+-    },
+     "amazon-login": {
+         "cancel": "Back to accounts",
+         "prepare-error": "Could not prepare Amazon login. Check your connection and Nile executable, then retry.",
+@@ -975,14 +968,6 @@
+         "description_itchio": "Discover and play indie games from itch.io.",
+         "description_steam": "Buy and play games from Steam.",
+         "description_zoom": "Buy and play DRM free games from Zoom Platform.",
+-        "gog_affiliate": {
+-            "activate": "Activate now",
+-            "confirm": {
+-                "message": "Heroic will use affiliate links when you buy games from GOG, which helps fund development at no extra cost to you. You can turn this off anytime in the advanced settings.",
+-                "title": "Enable GOG affiliate links?"
+-            }
+-        },
+-        "gog_support": "Enable GOG affiliate links to help support Heroic.",
+         "logout_confirm": {
+             "message": "Are you sure you want to log out of {{store}}?",
+             "title": "Log out?"
+@@ -1249,9 +1234,6 @@
+         "disableController": {
+             "description": "Stop Heroic from responding to gamepad input"
+         },
+-        "disableDiscounts": "Disable deals page",
+-        "disableGOGAffiliate": "Disable GOG affiliate link",
+-        "disableGOGAffiliateDescription": "Buying GOG games through Heroic helps support the project.",
+         "disableGuideButton": {
+             "description": "Stop the Guide/PS button from opening console mode. You can still enter it from the library."
+         },
+@@ -1273,8 +1255,12 @@
+         "dxfpslimit-description": "Cap the frame rate of DirectX games to reduce heat and power draw",
+         "egs-sync": "Sync with installed Epic Games",
+         "enable-controller-in-console-mode": "Always enable controller in Console Mode",
++        "enableAffiliateLinks": "Enable affiliate links",
++        "enableAffiliateLinksDescription": "Store and deal links tell the shop that you came from Heroic. Purchases earn the project a commission at no extra cost.",
+         "enableFSRHack": "Wine FSR 1 (fshack, X11 only)",
+         "enableFSRHack-description": "Legacy fullscreen upscaling for DirectX games (X11 only)",
++        "enableShopIntegration": "Enable shop integration",
++        "enableShopIntegrationDescription": "Show the Deals page in the sidebar.",
+         "eosOverlay": {
+             "cancelInstall": "Cancel",
+             "checkForUpdates": "Check for updates",
+@@ -1868,7 +1854,7 @@
+         },
+         "next": "Next",
+         "sidebar": {
+-            "communityIntro": "Community opens the Heroic documentation, the Discord server and the Support us page.",
++            "communityIntro": "Community opens the Heroic documentation.",
+             "communitySectionTitle": "Community",
+             "general": "General is where you access your Library, game Stores (including login), Deals, Downloads, Accessibility and Heroic Settings, with Quit at the bottom.",
+             "generalTitle": "General",
+@@ -1897,7 +1883,6 @@
+     "Update available!": "Update available!",
+     "userselector": {
+         "cancel": "Cancel",
+-        "discord": "Discord",
+         "logging_out": "Logging out",
+         "logout": "Log out",
+         "logout_confirmation": "Are you sure you want to log out?",
+diff --git a/src/backend/config.ts b/src/backend/config.ts
+index a8877b1f..b5b96d99 100644
+--- a/src/backend/config.ts
++++ b/src/backend/config.ts
+@@ -398,7 +398,7 @@ class GlobalConfigV0 extends GlobalConfig {
+       defaultWinePrefix: defaultWinePrefixDir,
+       defaultWinePrefixDir: defaultWinePrefixDir,
+       hideChangelogsOnStartup: false,
+-      disableDiscounts: false,
++      enableShopIntegration: false,
+       enableGOGAffiliate: false,
+       language: 'en',
+       maxWorkers: 0,
+diff --git a/src/backend/storeManagers/gog/games.ts b/src/backend/storeManagers/gog/games.ts
+index 0727e542..054ad86f 100644
+--- a/src/backend/storeManagers/gog/games.ts
++++ b/src/backend/storeManagers/gog/games.ts
+@@ -153,17 +153,10 @@ export default class GOGGame implements Game {
+ 
+     const gamesData = await libraryManagerMap['gog'].getGamesData(this.id)
+ 
+-    let gogStoreUrl = gamesData?._links?.store.href
++    const gogStoreUrl = gamesData?._links?.store.href
+     const releaseDate =
+       gamesData?._embedded.product?.globalReleaseDate?.substring(0, 19)
+ 
+-    if (gogStoreUrl) {
+-      const storeUrl = new URL(gogStoreUrl)
+-      storeUrl.hostname = 'af.gog.com'
+-      storeUrl.searchParams.set('as', '1838482841')
+-      gogStoreUrl = storeUrl.toString()
+-    }
+-
+     const extra: ExtraInfo = {
+       about: gameInfo.extra?.about,
+       genres: gameInfo.extra?.genres,
+diff --git a/src/common/__tests__/affiliateLinks.test.ts b/src/common/__tests__/affiliateLinks.test.ts
+new file mode 100644
+index 00000000..e9a67858
+--- /dev/null
++++ b/src/common/__tests__/affiliateLinks.test.ts
+@@ -0,0 +1,45 @@
++import type { CatalogProduct } from 'common/types/discounts'
++import {
++  getAffiliateLink,
++  withoutAffiliate
++} from 'frontend/screens/Discounts/helpers'
++
++const product = (store: CatalogProduct['store'], storeLink: string) =>
++  ({ store, storeLink }) as CatalogProduct
++
++const gog = 'https://www.gog.com/en/game/example'
++const gmg = 'https://www.greenmangaming.com/games/example-pc/'
++const humble = 'https://www.humblebundle.com/store/example'
++const impact = (host: string, target: string) =>
++  `https://${host}.sjv.io/c/1/2/3?prodsku=x&u=${encodeURIComponent(target)}&intsrc=y`
++
++describe('affiliate links', () => {
++  test('are removed from every store by default', () => {
++    expect(getAffiliateLink(product('gog', gog))).toBe(gog)
++    expect(
++      getAffiliateLink(product('gmg', impact('greenmangaming', gmg)))
++    ).toBe(gmg)
++    expect(
++      getAffiliateLink(product('humble', impact('humblebundleinc', humble)))
++    ).toBe(humble)
++  })
++
++  test('are used when enabled', () => {
++    const gmgLink = impact('greenmangaming', gmg)
++    expect(getAffiliateLink(product('gog', gog), false)).toBe(
++      'https://af.gog.com/en/game/example?as=1838482841'
++    )
++    expect(getAffiliateLink(product('gmg', gmgLink), false)).toBe(gmgLink)
++    expect(getAffiliateLink(product('humble', humble), false)).toMatch(
++      /^https:\/\/humblebundleinc\.sjv\.io\/heroic\?u=/
++    )
++  })
++
++  test('cleans stored GOG links and leaves other values alone', () => {
++    expect(
++      withoutAffiliate('https://af.gog.com/en/game/example?as=1838482841')
++    ).toBe(gog)
++    expect(withoutAffiliate(humble)).toBe(humble)
++    expect(withoutAffiliate('not a url')).toBe('not a url')
++  })
++})
+diff --git a/src/common/types.ts b/src/common/types.ts
+index e73ef0bb..38c7ca13 100644
+--- a/src/common/types.ts
++++ b/src/common/types.ts
+@@ -142,7 +142,7 @@ export interface AppSettings extends GameSettings {
+   disablePlaytimeSync: boolean
+   disableSmoothScrolling: boolean
+   disableLogs: boolean
+-  disableDiscounts: boolean
++  enableShopIntegration: boolean
+   enableGOGAffiliate: boolean
+   disableAnimations: boolean
+   discordRPC: boolean
+diff --git a/src/frontend/components/UI/Sidebar/components/SidebarItem/index.css b/src/frontend/components/UI/Sidebar/components/SidebarItem/index.css
+index b87ea534..94f7fc78 100644
+--- a/src/frontend/components/UI/Sidebar/components/SidebarItem/index.css
++++ b/src/frontend/components/UI/Sidebar/components/SidebarItem/index.css
+@@ -10,10 +10,6 @@
+     user-select: none;
+   }
+ 
+-  .Sidebar__supportIcon {
+-    fill: url(#heroicSupportGradient);
+-  }
+-
+   &.collapsed .Sidebar__sectionLabel {
+     display: none;
+   }
+diff --git a/src/frontend/components/UI/Sidebar/components/SidebarLinks/index.tsx b/src/frontend/components/UI/Sidebar/components/SidebarLinks/index.tsx
+index 2744abb5..11d079d0 100644
+--- a/src/frontend/components/UI/Sidebar/components/SidebarLinks/index.tsx
++++ b/src/frontend/components/UI/Sidebar/components/SidebarLinks/index.tsx
+@@ -4,20 +4,15 @@ import {
+   Settings as SettingsIcon,
+   Store,
+   Accessibility,
+-  Heart,
+   Wine,
+   Download,
+   Tag
+ } from 'lucide-react'
+-import { faDiscord } from '@fortawesome/free-brands-svg-icons'
+-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+ import { useLocation } from 'react-router-dom'
+ import { useContext } from 'react'
+ import { useTranslation } from 'react-i18next'
+-import { openDiscordLink } from 'frontend/helpers'
+ import ContextProvider from 'frontend/state/ContextProvider'
+ import QuitButton from '../QuitButton'
+-import { SHOW_EXTERNAL_LINK_DIALOG_STORAGE_KEY } from 'frontend/components/UI/ExternalLinkDialog'
+ import SidebarItem from '../SidebarItem'
+ import { Icon } from 'frontend/components/UI'
+ 
+@@ -32,10 +27,9 @@ export default function SidebarLinks() {
+     zoom,
+     itchio,
+     platform,
+-    disableDiscounts,
++    enableShopIntegration,
+     refreshLibrary,
+-    libraryStatus,
+-    handleExternalLinkDialog
++    libraryStatus
+   } = useContext(ContextProvider)
+ 
+   const activeDownloads = libraryStatus.filter(
+@@ -60,47 +54,11 @@ export default function SidebarLinks() {
+     return
+   }
+ 
+-  function handleExternalLink(linkCallback: () => void) {
+-    const showDialogSetting = localStorage.getItem(
+-      SHOW_EXTERNAL_LINK_DIALOG_STORAGE_KEY
+-    )
+-    const showExternalLinkDialog = showDialogSetting
+-      ? (JSON.parse(showDialogSetting) as boolean)
+-      : true
+-
+-    if (showExternalLinkDialog) {
+-      handleExternalLinkDialog({ showDialog: true, linkCallback })
+-    } else {
+-      linkCallback()
+-    }
+-  }
+-
+   return (
+     <div
+       className="SidebarLinks Sidebar__section scrollbar--none"
+       data-tour="sidebar-menu"
+     >
+-      <svg
+-        width="0"
+-        height="0"
+-        aria-hidden="true"
+-        focusable="false"
+-        style={{ position: 'absolute' }}
+-      >
+-        <defs>
+-          <linearGradient
+-            id="heroicSupportGradient"
+-            x1="0%"
+-            y1="0%"
+-            x2="100%"
+-            y2="100%"
+-          >
+-            <stop offset="0%" stopColor="#4fe6f0" />
+-            <stop offset="52%" stopColor="#5f8ef6" />
+-            <stop offset="100%" stopColor="#7c5cf6" />
+-          </linearGradient>
+-        </defs>
+-      </svg>
+       <div className="Sidebar__sectionLabel" data-tour="sidebar-general-label">
+         {t('General', 'General')}
+       </div>
+@@ -123,7 +81,7 @@ export default function SidebarLinks() {
+         label={t('stores', 'Stores')}
+         dataTour="sidebar-stores"
+       />
+-      {!disableDiscounts && (
++      {enableShopIntegration && (
+         <SidebarItem
+           url="/discounts"
+           icon={<Icon glyph={Tag} />}
+@@ -179,29 +137,6 @@ export default function SidebarLinks() {
+         label={t('docs', 'Documentation')}
+         dataTour="sidebar-docs"
+       />
+-
+-      <div data-tour="sidebar-community">
+-        <SidebarItem
+-          elementType="button"
+-          onClick={() => handleExternalLink(openDiscordLink)}
+-          icon={<FontAwesomeIcon icon={faDiscord} />}
+-          label={t('userselector.discord', 'Discord')}
+-          dataTour="sidebar-discord"
+-        />
+-
+-        <SidebarItem
+-          url="/support"
+-          icon={
+-            <Icon
+-              glyph={Heart}
+-              className="Sidebar__supportIcon"
+-              fill="url(#heroicSupportGradient)"
+-            />
+-          }
+-          label={t('support.title', 'Support us')}
+-          dataTour="sidebar-support"
+-        />
+-      </div>
+     </div>
+   )
+ }
+diff --git a/src/frontend/components/UI/Sidebar/components/SidebarTour.tsx b/src/frontend/components/UI/Sidebar/components/SidebarTour.tsx
+index a757475e..0b20f237 100644
+--- a/src/frontend/components/UI/Sidebar/components/SidebarTour.tsx
++++ b/src/frontend/components/UI/Sidebar/components/SidebarTour.tsx
+@@ -47,18 +47,18 @@ const SidebarTour: React.FC<SidebarTourProps> = ({ isCollapsed = false }) => {
+         : '[data-tour="sidebar-general-label"]',
+       intro: t(
+         'tour.sidebar.general',
+-        'General is where you access your Library, game Stores (including login), Deals, Downloads, Accessibility and Heroic Settings, with Quit at the bottom.'
++        'General is where you access your Library, game Stores (including login), Downloads, Accessibility and Heroic Settings, with Quit at the bottom.'
+       ),
+       title: t('tour.sidebar.generalTitle', 'General'),
+       position
+     },
+     {
+       element: isCollapsed
+-        ? '[data-tour="sidebar-community"]'
++        ? '[data-tour="sidebar-docs"]'
+         : '[data-tour="sidebar-community-label"]',
+       intro: t(
+         'tour.sidebar.communityIntro',
+-        'Community opens the Heroic documentation, the Discord server and the Support us page.'
++        'Community opens the Heroic documentation.'
+       ),
+       title: t('tour.sidebar.communitySectionTitle', 'Community'),
+       position
+diff --git a/src/frontend/screens/Discounts/helpers.ts b/src/frontend/screens/Discounts/helpers.ts
+index 69267426..bd098dce 100644
+--- a/src/frontend/screens/Discounts/helpers.ts
++++ b/src/frontend/screens/Discounts/helpers.ts
+@@ -230,7 +230,7 @@ export const getLocaleSettings = (
+ // the path of the original www.gog.com URL preserved, plus the ?as=<id>
+ // affiliate parameter. Links pointing at www.gog.com directly are not
+ // tracked by GOG even if ?as= is present.
+-const withGogAffiliate = (storeLink: string): string => {
++export const withGogAffiliate = (storeLink: string): string => {
+   try {
+     const url = new URL(storeLink)
+     url.hostname = 'af.gog.com'
+@@ -251,6 +251,25 @@ const withHumbleAffiliate = (storeLink: string): string => {
+   return `${HUMBLE_AFFILIATE_LINK}?u=${encodeURIComponent(destination)}`
+ }
+ 
++// Feeds and cached game pages can hold links that already carry an affiliate
++// tag: af.gog.com URLs and impact links wrapping the store URL in `u`.
++export const withoutAffiliate = (storeLink: string): string => {
++  try {
++    const url = new URL(storeLink)
++    if (url.hostname === 'af.gog.com') {
++      url.hostname = 'www.gog.com'
++      url.searchParams.delete('as')
++      return url.toString()
++    }
++    if (url.hostname.endsWith('.sjv.io')) {
++      return url.searchParams.get('u') ?? storeLink
++    }
++    return storeLink
++  } catch {
++    return storeLink
++  }
++}
++
+ // 'deeplink' feeds arrive already tagged with our affiliate code; rewriting
+ // those links would break attribution. 'rewrite' feeds carry a store URL (or
+ // an impact link we unwrap) that we tag with our own affiliate link.
+@@ -268,8 +287,8 @@ export const getAffiliateLink = (
+   product: CatalogProduct,
+   disableGOGAffiliate = true
+ ): string => {
++  if (disableGOGAffiliate) return withoutAffiliate(product.storeLink)
+   const store = product.store ?? 'gog'
+-  if (store === 'gog' && disableGOGAffiliate) return product.storeLink
+   const strategy = AFFILIATE_STRATEGIES[store]
+   return strategy.kind === 'rewrite'
+     ? strategy.rewrite(product.storeLink)
+diff --git a/src/frontend/screens/Discounts/index.tsx b/src/frontend/screens/Discounts/index.tsx
+index 8f888e20..66c73feb 100644
+--- a/src/frontend/screens/Discounts/index.tsx
++++ b/src/frontend/screens/Discounts/index.tsx
+@@ -96,7 +96,7 @@ export default function Discounts() {
+       return code
+     }
+   }
+-  const { gog } = useContext(ContextProvider)
++  const { gog, disableGOGAffiliate } = useContext(ContextProvider)
+   const isGogLoggedIn: boolean = !!gog?.username
+ 
+   const handleRegionChange = (countryCode: string | null) => {
+@@ -762,12 +762,14 @@ export default function Discounts() {
+ 
+   return (
+     <div className="discountsScreen">
+-      <DismissibleBanner storageKey="deals-affiliate-banner-dismissed">
+-        {t(
+-          'discounts.affiliateBanner',
+-          'The links on this page are affiliate links. Buying games through them helps fund Heroic development.'
+-        )}
+-      </DismissibleBanner>
++      {!disableGOGAffiliate && (
++        <DismissibleBanner storageKey="deals-affiliate-banner-dismissed">
++          {t(
++            'discounts.affiliateBanner',
++            'The links on this page are affiliate links. Buying games through them helps fund Heroic development.'
++          )}
++        </DismissibleBanner>
++      )}
+       <div className="discountsScreen__topbar">
+         <h2 className="discountsScreen__header">
+           {t('discounts.titleMulti', 'Deals')}
+diff --git a/src/frontend/screens/Login/index.tsx b/src/frontend/screens/Login/index.tsx
+index c881d2b2..390983d1 100644
+--- a/src/frontend/screens/Login/index.tsx
++++ b/src/frontend/screens/Login/index.tsx
+@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useState } from 'react'
+ import './index.scss'
+ import { useTranslation } from 'react-i18next'
+ 
+-import { Alert, Button, UpdateComponent } from '../../components/UI'
++import { UpdateComponent } from '../../components/UI'
+ import StoreCard from './components/StoreCard'
+ import SIDLogin from './components/SIDLogin'
+ import ItchioLogin from './components/ItchioLogin'
+@@ -10,7 +10,6 @@ import SteamLogin from './components/SteamLogin'
+ import ContextProvider from '../../state/ContextProvider'
+ import { useAwaited } from '../../hooks/useAwaited'
+ import { hasHelp } from 'frontend/hooks/hasHelp'
+-import useSetting from 'frontend/hooks/useSetting'
+ 
+ export const epicLoginPath = '/loginweb/legendary'
+ export const gogLoginPath = '/loginweb/gog'
+@@ -19,45 +18,9 @@ export const zoomLoginPath = '/loginweb/zoom'
+ export const itchioLoginPath = '/loginweb/itchio'
+ 
+ export default React.memo(function NewLogin() {
+-  const {
+-    epic,
+-    gog,
+-    amazon,
+-    zoom,
+-    itchio,
+-    steam,
+-    disableGOGAffiliate,
+-    setDisableGOGAffiliate,
+-    showDialogModal
+-  } = useContext(ContextProvider)
++  const { epic, gog, amazon, zoom, itchio, steam } = useContext(ContextProvider)
+   const { t } = useTranslation()
+ 
+-  const [, setEnableGOGAffiliate] = useSetting('enableGOGAffiliate', false)
+-
+-  const handleActivateGOGAffiliate = () => {
+-    showDialogModal({
+-      title: t(
+-        'login.gog_affiliate.confirm.title',
+-        'Enable GOG affiliate links?'
+-      ),
+-      message: t(
+-        'login.gog_affiliate.confirm.message',
+-        'Heroic will use affiliate links when you buy games from GOG, which helps fund development at no extra cost to you. You can turn this off anytime in the advanced settings.'
+-      ),
+-      buttons: [
+-        {
+-          text: t('box.yes', 'Yes'),
+-          onClick: () => {
+-            setEnableGOGAffiliate(true)
+-            setDisableGOGAffiliate(false)
+-          }
+-        },
+-        { text: t('box.no', 'No') }
+-      ],
+-      type: 'MESSAGE'
+-    })
+-  }
+-
+   hasHelp(
+     'login',
+     t('help.title.login', 'Login'),
+@@ -159,27 +122,6 @@ export default React.memo(function NewLogin() {
+ 
+       {oldMac && <p className="disabledMessage">{oldMacMessage}</p>}
+ 
+-      {disableGOGAffiliate && (
+-        <Alert
+-          variant="info"
+-          className="storesPage__notice"
+-          actions={
+-            <Button
+-              variant="link"
+-              size="sm"
+-              onClick={handleActivateGOGAffiliate}
+-            >
+-              {t('login.gog_affiliate.activate', 'Activate now')}
+-            </Button>
+-          }
+-        >
+-          {t(
+-            'login.gog_support',
+-            'Enable GOG affiliate links to help support Heroic.'
+-          )}
+-        </Alert>
+-      )}
+-
+       <div className="storeCardGrid">
+         <StoreCard
+           storeKey="gog"
+diff --git a/src/frontend/screens/Settings/components/DisableDiscounts.tsx b/src/frontend/screens/Settings/components/DisableDiscounts.tsx
+deleted file mode 100644
+index 5f87a6ad..00000000
+--- a/src/frontend/screens/Settings/components/DisableDiscounts.tsx
++++ /dev/null
+@@ -1,31 +0,0 @@
+-import { useContext } from 'react'
+-import { useTranslation } from 'react-i18next'
+-import { ToggleSwitch } from 'frontend/components/UI'
+-import useSetting from 'frontend/hooks/useSetting'
+-import ContextProvider from 'frontend/state/ContextProvider'
+-
+-const DisableDiscounts = () => {
+-  const { t } = useTranslation()
+-  const [disableDiscounts, setDisableDiscounts] = useSetting(
+-    'disableDiscounts',
+-    false
+-  )
+-  const { setDisableDiscounts: setDisableDiscountsContext } =
+-    useContext(ContextProvider)
+-
+-  const handleChange = () => {
+-    setDisableDiscounts(!disableDiscounts)
+-    setDisableDiscountsContext(!disableDiscounts)
+-  }
+-
+-  return (
+-    <ToggleSwitch
+-      htmlId="disableDiscounts"
+-      value={disableDiscounts}
+-      handleChange={handleChange}
+-      title={t('setting.disableDiscounts', 'Disable deals page')}
+-    />
+-  )
+-}
+-
+-export default DisableDiscounts
+diff --git a/src/frontend/screens/Settings/components/DisableGOGAffiliate.tsx b/src/frontend/screens/Settings/components/EnableAffiliateLinks.tsx
+similarity index 52%
+rename from src/frontend/screens/Settings/components/DisableGOGAffiliate.tsx
+rename to src/frontend/screens/Settings/components/EnableAffiliateLinks.tsx
+index 4c0a80a9..e2cdeb6c 100644
+--- a/src/frontend/screens/Settings/components/DisableGOGAffiliate.tsx
++++ b/src/frontend/screens/Settings/components/EnableAffiliateLinks.tsx
+@@ -4,14 +4,18 @@ import { ToggleSwitch } from 'frontend/components/UI'
+ import useSetting from 'frontend/hooks/useSetting'
+ import ContextProvider from 'frontend/state/ContextProvider'
+ 
+-const DisableGOGAffiliate = () => {
++const EnableAffiliateLinks = () => {
+   const { t } = useTranslation()
+   const [enableGOGAffiliate, setEnableGOGAffiliate] = useSetting(
+     'enableGOGAffiliate',
+     false
+   )
+-  const { setDisableGOGAffiliate: setDisableGOGAffiliateContext } =
+-    useContext(ContextProvider)
++  const {
++    enableShopIntegration,
++    setDisableGOGAffiliate: setDisableGOGAffiliateContext
++  } = useContext(ContextProvider)
++
++  if (!enableShopIntegration) return null
+ 
+   const handleChange = () => {
+     setEnableGOGAffiliate(!enableGOGAffiliate)
+@@ -20,16 +24,16 @@ const DisableGOGAffiliate = () => {
+ 
+   return (
+     <ToggleSwitch
+-      htmlId="disableGOGAffiliate"
+-      value={!enableGOGAffiliate}
++      htmlId="enableAffiliateLinks"
++      value={enableGOGAffiliate}
+       handleChange={handleChange}
+-      title={t('setting.disableGOGAffiliate', 'Disable GOG affiliate link')}
++      title={t('setting.enableAffiliateLinks', 'Enable affiliate links')}
+       description={t(
+-        'setting.disableGOGAffiliateDescription',
+-        'Buying GOG games through Heroic helps support the project.'
++        'setting.enableAffiliateLinksDescription',
++        'Store and deal links tell the shop that you came from Heroic. Purchases earn the project a commission at no extra cost.'
+       )}
+     />
+   )
+ }
+ 
+-export default DisableGOGAffiliate
++export default EnableAffiliateLinks
+diff --git a/src/frontend/screens/Settings/components/EnableShopIntegration.tsx b/src/frontend/screens/Settings/components/EnableShopIntegration.tsx
+new file mode 100644
+index 00000000..cd57aeb2
+--- /dev/null
++++ b/src/frontend/screens/Settings/components/EnableShopIntegration.tsx
+@@ -0,0 +1,35 @@
++import { useContext } from 'react'
++import { useTranslation } from 'react-i18next'
++import { ToggleSwitch } from 'frontend/components/UI'
++import useSetting from 'frontend/hooks/useSetting'
++import ContextProvider from 'frontend/state/ContextProvider'
++
++const EnableShopIntegration = () => {
++  const { t } = useTranslation()
++  const [enableShopIntegration, setEnableShopIntegration] = useSetting(
++    'enableShopIntegration',
++    false
++  )
++  const { setEnableShopIntegration: setEnableShopIntegrationContext } =
++    useContext(ContextProvider)
++
++  const handleChange = () => {
++    setEnableShopIntegration(!enableShopIntegration)
++    setEnableShopIntegrationContext(!enableShopIntegration)
++  }
++
++  return (
++    <ToggleSwitch
++      htmlId="enableShopIntegration"
++      value={enableShopIntegration}
++      handleChange={handleChange}
++      title={t('setting.enableShopIntegration', 'Enable shop integration')}
++      description={t(
++        'setting.enableShopIntegrationDescription',
++        'Show the Deals page in the sidebar.'
++      )}
++    />
++  )
++}
++
++export default EnableShopIntegration
+diff --git a/src/frontend/screens/Settings/components/index.ts b/src/frontend/screens/Settings/components/index.ts
+index 7015ebb5..2b7d7f11 100644
+--- a/src/frontend/screens/Settings/components/index.ts
++++ b/src/frontend/screens/Settings/components/index.ts
+@@ -21,9 +21,9 @@ export { default as DisableController } from './DisableController'
+ export { default as DisableGuideButton } from './DisableGuideButton'
+ export { default as DetectedControllers } from './DetectedControllers'
+ export { default as DisableLogs } from './DisableLogs'
+-export { default as DisableDiscounts } from './DisableDiscounts'
+ export { default as DisableGOGPresence } from './DisableGOGPresence'
+-export { default as DisableGOGAffiliate } from './DisableGOGAffiliate'
++export { default as EnableAffiliateLinks } from './EnableAffiliateLinks'
++export { default as EnableShopIntegration } from './EnableShopIntegration'
+ export { default as DiscordRPC } from './DiscordRPC'
+ export { default as DownloadProtonToSteam } from './DownloadProtonToSteam'
+ export { default as DownloadNoHTTPS } from './DownloadNoHTTPS'
+diff --git a/src/frontend/screens/Settings/search/advanced.ts b/src/frontend/screens/Settings/search/advanced.ts
+index 9a59640a..7264632a 100644
+--- a/src/frontend/screens/Settings/search/advanced.ts
++++ b/src/frontend/screens/Settings/search/advanced.ts
+@@ -20,16 +20,17 @@ export const advancedSearchEntries: SettingsSearchEntry[] = [
+     titleKey: 'setting.disable_logs'
+   },
+   {
+-    id: 'disableDiscounts',
++    id: 'enableShopIntegration',
+     tab: 'advanced',
+     sectionKey: 'settings.section.behaviour',
+-    titleKey: 'setting.disableDiscounts'
++    titleKey: 'setting.enableShopIntegration'
+   },
+   {
+-    id: 'disableGOGAffiliate',
++    // only rendered with the shop integration enabled
++    id: 'enableAffiliateLinks',
+     tab: 'advanced',
+     sectionKey: 'settings.section.behaviour',
+-    titleKey: 'setting.disableGOGAffiliate'
++    titleKey: 'setting.enableAffiliateLinks'
+   },
+   {
+     id: 'disableAnticheatCheck',
+diff --git a/src/frontend/screens/Settings/sections/AdvancedSettings/index.tsx b/src/frontend/screens/Settings/sections/AdvancedSettings/index.tsx
+index b86ca438..cf720618 100644
+--- a/src/frontend/screens/Settings/sections/AdvancedSettings/index.tsx
++++ b/src/frontend/screens/Settings/sections/AdvancedSettings/index.tsx
+@@ -7,9 +7,9 @@ import {
+   ClearCache,
+   CustomCSS,
+   DisableLogs,
+-  DisableDiscounts,
+-  DisableGOGAffiliate,
+   DownloadNoHTTPS,
++  EnableAffiliateLinks,
++  EnableShopIntegration,
+   ExperimentalFeatures,
+   HideWindowOnProtocolLaunch,
+   ResetHeroic,
+@@ -176,8 +176,8 @@ export default function AdvancedSetting({
+       >
+         <DownloadNoHTTPS />
+         <DisableLogs />
+-        <DisableDiscounts />
+-        <DisableGOGAffiliate />
++        <EnableShopIntegration />
++        <EnableAffiliateLinks />
+         <AllowInstallationBrokenAnticheat />
+         <HideWindowOnProtocolLaunch />
+       </SettingsCard>
+diff --git a/src/frontend/screens/WebView/index.tsx b/src/frontend/screens/WebView/index.tsx
+index 0dbe8722..c92fb495 100644
+--- a/src/frontend/screens/WebView/index.tsx
++++ b/src/frontend/screens/WebView/index.tsx
+@@ -21,13 +21,12 @@ import {
+ } from 'frontend/helpers/gamepad'
+ import './index.css'
+ import LoginWarning from '../Login/components/LoginWarning'
++import { withGogAffiliate, withoutAffiliate } from '../Discounts/helpers'
+ import { NileLoginUrl } from 'common/types/nile'
+ import { getAmazonAuthorizationCode } from 'common/nileAuth'
+ import { ITCHIO_OAUTH_REDIRECT_URI } from 'common/types/itchio'
+ import { Modal, ModalContent, ModalHeader } from 'frontend/components/UI/Modal'
+ 
+-const GOG_AFFILIATE_PROMPT_KEY = 'gog-affiliate-prompt-shown'
+-
+ const isCloudflareChallengeUrl = (url: string) => url.includes('__cf_chl_')
+ 
+ const validStoredUrl = (url: string, store: string) => {
+@@ -55,16 +54,8 @@ export default function WebView() {
+   const { i18n } = useTranslation()
+   const { pathname, search } = useLocation()
+   const { t } = useTranslation()
+-  const {
+-    epic,
+-    gog,
+-    amazon,
+-    zoom,
+-    itchio,
+-    connectivity,
+-    disableGOGAffiliate,
+-    setDisableGOGAffiliate
+-  } = useContext(ContextProvider)
++  const { epic, gog, amazon, zoom, itchio, connectivity, disableGOGAffiliate } =
++    useContext(ContextProvider)
+   const [loading, setLoading] = useState<{
+     refresh: boolean
+     message: string
+@@ -163,7 +154,13 @@ export default function WebView() {
+ 
+     if (pathname.match(/store-page/)) {
+       const queryParam = new URLSearchParams(search).get('store-url')
+-      if (queryParam) url = queryParam
++      if (queryParam) {
++        url = disableGOGAffiliate
++          ? withoutAffiliate(queryParam)
++          : /^https:\/\/www\.gog\.com\//.test(queryParam)
++            ? withGogAffiliate(queryParam)
++            : queryParam
++      }
+     }
+     return url
+   }, [
+@@ -658,30 +655,6 @@ export default function WebView() {
+   const [dontShowAdtractionWarning, setDontShowAdtractionWarning] =
+     useState<boolean>(false)
+ 
+-  const [showGogAffiliatePrompt, setShowGogAffiliatePrompt] = useState(false)
+-
+-  useEffect(() => {
+-    if (pathname !== '/store/gog') return
+-    if (!disableGOGAffiliate) return
+-    if (localStorage.getItem(GOG_AFFILIATE_PROMPT_KEY) === 'true') return
+-    setShowGogAffiliatePrompt(true)
+-  }, [pathname, disableGOGAffiliate])
+-
+-  const closeGogAffiliatePrompt = () => {
+-    localStorage.setItem(GOG_AFFILIATE_PROMPT_KEY, 'true')
+-    setShowGogAffiliatePrompt(false)
+-  }
+-
+-  const setGogAffiliatePreference = (enabled: boolean) => {
+-    localStorage.setItem(GOG_AFFILIATE_PROMPT_KEY, 'true')
+-    setDisableGOGAffiliate(!enabled)
+-    window.api.setSetting({
+-      appName: 'default',
+-      key: 'enableGOGAffiliate',
+-      value: enabled
+-    })
+-  }
+-
+   useEffect(() => {
+     if (
+       startUrl.match(/epicgames\.com/) &&
+@@ -859,7 +832,7 @@ export default function WebView() {
+           />
+         )
+       )}
+-      {showLoginWarningFor && !showGogAffiliatePrompt && (
++      {showLoginWarningFor && (
+         <LoginWarning
+           warnLoginForStore={showLoginWarningFor}
+           onClose={onLoginWarningClosed}
+@@ -899,34 +872,6 @@ export default function WebView() {
+           </ModalContent>
+         </Modal>
+       )}
+-      {showGogAffiliatePrompt && (
+-        <Modal
+-          showCloseButton={true}
+-          size="sm"
+-          onClose={closeGogAffiliatePrompt}
+-        >
+-          <ModalHeader>
+-            {t(
+-              'affiliate.gogPrompt.title',
+-              'Support Heroic with your GOG purchases'
+-            )}
+-          </ModalHeader>
+-          <ModalContent>
+-            <p>
+-              {t(
+-                'affiliate.gogPrompt.description',
+-                "Heroic can use GOG affiliate links when you visit the GOG store. If you buy something after clicking through from Heroic, GOG shares a small commission with us — at no extra cost to you. We don't see or track which games you buy, or anything else about your purchases: GOG only knows that someone came from Heroic. This is off by default, and you can change it whenever you like in Heroic's advanced settings."
+-              )}
+-            </p>
+-            <ToggleSwitch
+-              htmlId="enable-gog-affiliate"
+-              value={!disableGOGAffiliate}
+-              handleChange={(e) => setGogAffiliatePreference(e.target.checked)}
+-              title={t('affiliate.gogPrompt.toggle', 'Use GOG affiliate links')}
+-            />
+-          </ModalContent>
+-        </Modal>
+-      )}
+     </div>
+   )
+ }
+diff --git a/src/frontend/state/ContextProvider.tsx b/src/frontend/state/ContextProvider.tsx
+index 67215567..780a7e9b 100644
+--- a/src/frontend/state/ContextProvider.tsx
++++ b/src/frontend/state/ContextProvider.tsx
+@@ -109,8 +109,8 @@ const initialContext: ContextType = {
+   handleExternalLinkDialog: () => null,
+   hideChangelogsOnStartup: false,
+   setHideChangelogsOnStartup: () => null,
+-  disableDiscounts: false,
+-  setDisableDiscounts: () => null,
++  enableShopIntegration: false,
++  setEnableShopIntegration: () => null,
+   disableGOGAffiliate: true,
+   setDisableGOGAffiliate: () => null,
+   lastChangelogShown: null,
+diff --git a/src/frontend/state/GlobalState.tsx b/src/frontend/state/GlobalState.tsx
+index 520fba5a..4a84caa9 100644
+--- a/src/frontend/state/GlobalState.tsx
++++ b/src/frontend/state/GlobalState.tsx
+@@ -121,7 +121,7 @@ interface StateProps {
+   externalLinkDialogOptions: ExternalLinkDialogOptions
+   sideloadedLibrary: GameInfo[]
+   hideChangelogsOnStartup: boolean
+-  disableDiscounts: boolean
++  enableShopIntegration: boolean
+   disableGOGAffiliate: boolean
+   lastChangelogShown: string | null
+   showInstallModal: {
+@@ -314,7 +314,7 @@ class GlobalState extends PureComponent<Props> {
+     dialogModalOptions: { showDialog: false },
+     externalLinkDialogOptions: { showDialog: false },
+     hideChangelogsOnStartup: globalSettings?.hideChangelogsOnStartup || false,
+-    disableDiscounts: globalSettings?.disableDiscounts || false,
++    enableShopIntegration: globalSettings?.enableShopIntegration === true,
+     disableGOGAffiliate: globalSettings?.enableGOGAffiliate !== true,
+     lastChangelogShown: JSON.parse(storage.getItem('last_changelog') || 'null'),
+     helpItems: {},
+@@ -411,8 +411,9 @@ class GlobalState extends PureComponent<Props> {
+     this.setState({ hideChangelogsOnStartup: value })
+   }
+ 
+-  setDisableDiscounts = (value: boolean) => {
+-    this.setState({ disableDiscounts: value })
++  setEnableShopIntegration = (value: boolean) => {
++    sessionStorage.removeItem('last-url-gog')
++    this.setState({ enableShopIntegration: value })
+   }
+ 
+   setDisableGOGAffiliate = (value: boolean) => {
+@@ -1503,7 +1504,10 @@ class GlobalState extends PureComponent<Props> {
+           handleExternalLinkDialog: this.handleExternalLinkDialog,
+           hideChangelogsOnStartup: hideChangelogsOnStartup,
+           setHideChangelogsOnStartup: this.setHideChangelogsOnStartup,
+-          setDisableDiscounts: this.setDisableDiscounts,
++          setEnableShopIntegration: this.setEnableShopIntegration,
++          // affiliate links are part of the shop integration
++          disableGOGAffiliate:
++            this.state.disableGOGAffiliate || !this.state.enableShopIntegration,
+           setDisableGOGAffiliate: this.setDisableGOGAffiliate,
+           lastChangelogShown: lastChangelogShown,
+           setLastChangelogShown: this.setLastChangelogShown,
+diff --git a/src/frontend/types.ts b/src/frontend/types.ts
+index 600c6655..e40d2b25 100644
+--- a/src/frontend/types.ts
++++ b/src/frontend/types.ts
+@@ -145,8 +145,8 @@ export interface ContextType {
+   sideloadedLibrary: GameInfo[]
+   hideChangelogsOnStartup: boolean
+   setHideChangelogsOnStartup: (value: boolean) => void
+-  disableDiscounts: boolean
+-  setDisableDiscounts: (value: boolean) => void
++  enableShopIntegration: boolean
++  setEnableShopIntegration: (value: boolean) => void
+   disableGOGAffiliate: boolean
+   setDisableGOGAffiliate: (value: boolean) => void
+   lastChangelogShown: string | null
+-- 
+2.56.0
+
