@@ -1,0 +1,36 @@
+From f7dc724b802728a891194d5c27000fd84af52621 Mon Sep 17 00:00:00 2001
+From: Heroic downstream
+ <41898282+github-actions[bot]@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 18:24:48 +0100
+Subject: [PATCH] test: Align Steam and Humble fixtures with upstream
+
+---
+ .../screens/Game/GameSubMenu/__tests__/GameSubMenu.test.tsx     | 2 +-
+ .../sections/LogSettings/__tests__/LogSettings.test.tsx         | 1 +
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/frontend/screens/Game/GameSubMenu/__tests__/GameSubMenu.test.tsx b/src/frontend/screens/Game/GameSubMenu/__tests__/GameSubMenu.test.tsx
+index 39aa8a6d..ef6d4a9f 100644
+--- a/src/frontend/screens/Game/GameSubMenu/__tests__/GameSubMenu.test.tsx
++++ b/src/frontend/screens/Game/GameSubMenu/__tests__/GameSubMenu.test.tsx
+@@ -34,7 +34,7 @@ jest.mock('frontend/helpers/library', () => ({
+   repair: jest.fn()
+ }))
+ 
+-jest.mock('frontend/helpers/steamPrefix', () => ({
++jest.mock('common/steamPrefix', () => ({
+   steamCompatdataPrefix: jest.fn(() => '/tmp/prefix')
+ }))
+ 
+diff --git a/src/frontend/screens/Settings/sections/LogSettings/__tests__/LogSettings.test.tsx b/src/frontend/screens/Settings/sections/LogSettings/__tests__/LogSettings.test.tsx
+index cce18024..8e1fc284 100644
+--- a/src/frontend/screens/Settings/sections/LogSettings/__tests__/LogSettings.test.tsx
++++ b/src/frontend/screens/Settings/sections/LogSettings/__tests__/LogSettings.test.tsx
+@@ -31,6 +31,7 @@ jest.mock('frontend/state/ContextProvider', () => {
+     amazon: { library: [] },
+     zoom: { library: [], username: '' },
+     itchio: { library: [], username: '' },
++    humbleBundle: { library: [], email: '' },
+     steam: { library: [], enabled: false },
+     sideloadedLibrary: []
+   })

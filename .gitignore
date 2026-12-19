@@ -48,3 +48,6 @@ debug-storybook.log
 
 # others
 .pnpm-store
+
+__pycache__/
+*.pyc
